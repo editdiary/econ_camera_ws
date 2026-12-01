@@ -13,9 +13,13 @@
   기본 동기 허용오차 **1ms**(frame_sync 실측 sub-ms).
 - `tools/check_recording.py`: 녹화 bag의 **프레임 타임스탬프 간격**으로 FPS·끊김·4대 정렬
   판정(ROS 불필요, `pip install mcap`). 녹화 성공 판정은 모니터 화면이 아니라 이 도구로 한다.
-- `record.launch.py`: `capture` + `ros2 bag record -s mcap`(카메라 4토픽만 명시 기록) 동시 기동.
+- `record.launch.py`: `capture` + `ros2 bag record -s mcap`(카메라 토픽만 명시 기록) 동시 기동.
+  `record`·`record_all` 공통 런치 인자 `devices`(기본 `auto`=연결된 AR0234 자동 감지, 또는 `0,1,2`)·
+  `output`. 4대 미만이면 경고 후 녹화, 연결 안 된 번호는 시작 전 에러(없는 장치가 끼면 GStreamer가
+  전 카메라 0프레임으로 조용히 멈춤). 해석 로직은 순수 모듈 `record_config.py`.
 - `record_all.launch.py`: `capture` + **LiDAR**(`unitree_lidar_ros2`) + `ros2 bag record -s mcap`
-  (카메라4 + `/unilidar/cloud`·`/unilidar/imu` + `/tf`·`/tf_static`, 8토픽) 동시 기동.
+  (카메라 N + `/unilidar/cloud`·`/unilidar/imu` + `/tf`·`/tf_static`, 4대면 8토픽) 동시 기동.
+  LiDAR가 없어도 카메라는 녹화된다(`/unilidar/*` 0개) — LiDAR 녹화 여부는 녹화 후 메시지 수로 확인.
 - `record_lidar.launch.py`: 카메라 없이 **LiDAR만** 녹화(`/unilidar/*`+`/tf`·`/tf_static`, 4토픽).
 - **LiDAR**(Unitree 4D L2): `src/unitree_lidar_ros2`(벤더 패키지) + `third_party/unitree_lidar_sdk`
   (prebuilt SDK). 이더넷 UDP(호스트 `192.168.1.2/24`). 절차·검증은 `docs/LIDAR.md`. 실기 검증만 남음.
@@ -85,7 +89,8 @@
   `gather_annotations.py`, 단일 `label.png`(0/1/2)·기본 80×80. LiDAR 라벨은 §B 가 대체했으므로
   **새 데이터 생성에 쓰지 않는다** — `data/bev/dataset/` 의 기존 산출물 해석용으로만 남긴다.
   `docs/BEV_AUTOLABEL.md 부록 A`.
-- 순수 로직 테스트 25개 통과(`cd src/econ_camera_ros && python3 -m pytest test/`).
+- 순수 로직 테스트 41개 통과(`cd src/econ_camera_ros && source /opt/ros/humble/setup.bash && python3 -m pytest test/ --ignore=test/test_ipm_video_tool.py`;
+  `test_ipm_video_tool.py`는 ws 루트에서 `python3 -m pytest src/econ_camera_ros/test/test_ipm_video_tool.py`).
 - **폴더**: 수집 bag·추출 이미지·캘리브/LIO 산출물 등 모든 데이터·산출물은 `data/`(gitignore)
   한 곳으로 모은다. 하위 구조:
   - `data/sj_bags/<날짜>/{bags,maps_selfmask}/` — 현장 원본 bag(`bags/`) + 그 bag의 Point-LIO 산출

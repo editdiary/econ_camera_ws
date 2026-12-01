@@ -33,7 +33,7 @@ source install/setup.bash
 ```bash
 ros2 launch econ_camera_ros record_all.launch.py
 ```
-카메라 4대(`capture`) + LiDAR + `ros2 bag record`(mcap)가 함께 뜬다. `rosbag2_<timestamp>/`가 실행 디렉터리에 생성된다. 종료는 `Ctrl-C`(LiDAR는 재부팅되지 않고 스트리밍만 멈춤).
+카메라(`capture`, 기본 연결된 카메라 자동 감지 — `devices:=0,1,2`로 지정 가능) + LiDAR + `ros2 bag record`(mcap)가 함께 뜬다. LiDAR가 없으면 카메라만 기록되고 `/unilidar/*`는 0개이니 녹화 후 메시지 수를 확인한다([USAGE §9](USAGE.md)). `rosbag2_<timestamp>/`가 실행 디렉터리에 생성된다. 종료는 `Ctrl-C`(LiDAR는 재부팅되지 않고 스트리밍만 멈춤).
 
 **LiDAR만 bag 녹화** (카메라 없이 라이다만 수집·점검):
 ```bash

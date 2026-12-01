@@ -3,10 +3,12 @@
 단일 공유클럭 GStreamer 파이프라인을 소유하고, 각 카메라 appsink의 new-sample 콜백에서
 JPEG 버퍼를 꺼내 sensor_msgs/CompressedImage 로 즉시 발행한다. 버퍼 PTS(파이프라인 공유
 클럭)를 ROS 시각에 앵커링해 header.stamp 로 쓰므로 카메라 간 stamp 가 직접 비교 가능하다.
-주기적으로 4대 타임스탬프 편차(spread/std)와 카메라별 수신 프레임 수를 로그한다.
+주기적으로 카메라 간 타임스탬프 편차(spread/std)와 카메라별 수신 프레임 수를 로그한다.
 """
 
 import array
+import os
+import signal
 import threading
 
 import gi
@@ -46,6 +48,14 @@ class CaptureNode(Node):
         log_period = self.get_parameter("log_period_s").value
         self._warmup_s = self.get_parameter("warmup_s").value
 
+        # 없는 장치를 파이프라인에 넣으면 GStreamer가 에러 없이 전체 정지(전 카메라 0프레임)
+        # 하므로 시작 전에 막는다.
+        missing = [d for d in self.devs if not os.path.exists(f"/dev/video{d}")]
+        if not self.devs or missing:
+            raise RuntimeError(
+                f"카메라 장치 없음: {['/dev/video%d' % d for d in missing] or 'devices 비어 있음'} "
+                f"(devices={self.devs}). 연결을 확인하거나 devices 파라미터를 맞춘다")
+
         qos = QoSProfile(depth=10, history=HistoryPolicy.KEEP_LAST,
                          reliability=ReliabilityPolicy.RELIABLE)
         self._pubs = {
@@ -60,8 +70,8 @@ class CaptureNode(Node):
         self._t0_ros = None   # 첫 프레임 ROS 시각(ns)
         self._t0_pts = None   # 첫 프레임 PTS(ns)
 
-        # 워밍업: warmup_s 동안 프레임을 폐기(발행/카운트 안 함)하고 4대 정상 동작을
-        # 확인한 뒤, 같은 주기의 4대가 모인 첫 '깨끗한 사이클'부터 발행을 시작한다.
+        # 워밍업: warmup_s 동안 프레임을 폐기(발행/카운트 안 함)하고 전 카메라 정상 동작을
+        # 확인한 뒤, 같은 주기의 전 카메라가 모인 첫 '깨끗한 사이클'부터 발행을 시작한다.
         self._publishing = False
         self._warmup_t0 = None
         self._warm_counts = {d: 0 for d in self.devs}  # 워밍업 중 폐기한 프레임 수
@@ -135,11 +145,11 @@ class CaptureNode(Node):
         self._warm_counts[dev] += 1
         elapsed = (now - self._warmup_t0) / 1e9
 
-        # 1) warmup_s 경과 + 4대 모두 프레임 확인 전엔 폐기(카메라 정상 동작 확인).
+        # 1) warmup_s 경과 + 전 카메라 프레임 확인 전엔 폐기(카메라 정상 동작 확인).
         if elapsed < self._warmup_s or not all(c > 0 for c in self._warm_counts.values()):
             return []
 
-        # 2) 같은 주기의 4대가 모인 첫 '깨끗한 사이클'을 버퍼링. 다른 주기 프레임이 섞이면
+        # 2) 같은 주기의 전 카메라가 모인 첫 '깨끗한 사이클'을 버퍼링. 다른 주기 프레임이 섞이면
         #    (dev 중복 또는 PTS 가 _CYCLE_TOL 초과) 리셋해 시작 카운트가 어긋나지 않게 한다.
         pts_s = None if pts_ns == Gst.CLOCK_TIME_NONE else pts_ns / 1e9
         mixed = self._pending and (
@@ -153,11 +163,11 @@ class CaptureNode(Node):
         if len(self._pending) < len(self.devs):
             return []
 
-        # 3) 완전한 첫 사이클 확보 → 발행 개시. 이 4프레임을 첫 발행 세트로 반환.
+        # 3) 완전한 첫 사이클 확보 → 발행 개시. 이 프레임들을 첫 발행 세트로 반환.
         self._publishing = True
         cycle, self._pending = self._pending, {}
         self.get_logger().info(
-            f"워밍업 {elapsed:.1f}s 완료(4대 정상 촬영 확인) — 발행 시작. "
+            f"워밍업 {elapsed:.1f}s 완료({len(self.devs)}대 정상 촬영 확인) — 발행 시작. "
             f"폐기 프레임={dict(self._warm_counts)}")
         out = []
         for d in self.devs:
@@ -176,7 +186,13 @@ class CaptureNode(Node):
         # 쓴다(4대 GIL 직렬화 시 총 ~34fps로 병목). array.array('B')는 typecode가 맞아
         # 벌크 복사 빠른 경로를 타 ~0.005ms로 끝난다. (실측: 2200배)
         msg.data = array.array("B", data)
-        self._pubs[dev].publish(msg)
+        try:
+            self._pubs[dev].publish(msg)
+        except Exception:
+            # Ctrl-C로 rclpy context가 먼저 닫힌 뒤 파이프라인 정지 전에 도착한 프레임은
+            # 'publisher's context is invalid'로 실패한다 — 종료 중이면 버린다.
+            if rclpy.ok():
+                raise
 
     def _log_sync(self):
         with self._lock:
@@ -214,6 +230,9 @@ def main(args=None):
     except KeyboardInterrupt:
         pass
     finally:
+        # 터미널 Ctrl-C는 프로세스 그룹 전체에 가고 launch가 한 번 더 전달한다. 정리 중 두 번째
+        # SIGINT가 KeyboardInterrupt로 끊으면 비정상 종료(exit -2)로 보이므로 무시한다.
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         node.destroy_node()
         if rclpy.ok():  # Ctrl-C 시 rclpy SIGINT 핸들러가 이미 shutdown → 이중 호출 방지
             rclpy.shutdown()

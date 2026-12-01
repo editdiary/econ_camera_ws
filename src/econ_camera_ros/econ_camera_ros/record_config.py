@@ -1,0 +1,71 @@
+"""녹화 런치(record / record_all)의 공통 순수 로직 — 하드웨어·ROS 없이 테스트 가능.
+
+- `resolve_devices`: 런치 인자 `devices`(기본 `auto`)를 실제 녹화할 `/dev/videoN` 번호 목록으로
+  해석한다. `auto`는 연결된 AR0234 전부, 명시 목록은 연결 여부를 검증한다.
+- `record_cmd`: `ros2 bag record` 명령. 토픽은 항상 **명시**한다(`-a` 전체기록 금지).
+
+카메라 감지(`econ_cam.controls.detect_cameras`)는 런치 파일이 호출해 결과만 넘긴다.
+"""
+
+import re
+
+EXPECTED_CAMERAS = 4
+LIDAR_TOPICS = ["/unilidar/cloud", "/unilidar/imu", "/tf", "/tf_static"]
+
+
+def camera_topic(dev):
+    return f"/camera{dev}/image_raw/compressed"
+
+
+def parse_device_list(spec):
+    """'0,1,2' / '[0, 1, 2]' / '0 1 2' -> [0, 1, 2]. 숫자 외 토큰·중복은 ValueError."""
+    tokens = [t for t in re.split(r"[\s,\[\]]+", spec) if t]
+    if not tokens:
+        raise ValueError(f"devices 값이 비어 있다: {spec!r}")
+    try:
+        devs = [int(t) for t in tokens]
+    except ValueError:
+        raise ValueError(f"devices는 'auto' 또는 숫자 목록(예: 0,1,2)이어야 한다: {spec!r}") from None
+    dupes = sorted({d for d in devs if devs.count(d) > 1})
+    if dupes:
+        raise ValueError(f"devices에 중복 번호가 있다: {dupes}")
+    return devs
+
+
+def resolve_devices(spec, detected):
+    """런치 인자 → 녹화할 장치 번호(오름차순).
+
+    spec: 'auto'(또는 빈 값) | '0,1,2' 형태. detected: 연결된 AR0234 장치 번호 목록.
+    연결 카메라가 없거나, 명시한 번호가 연결돼 있지 않으면 ValueError — 없는 장치를
+    파이프라인에 넣으면 GStreamer가 에러 없이 전체 정지하므로 시작 전에 막는다.
+    """
+    detected = sorted(set(detected))
+    text = (spec or "").strip()
+    if text.lower() in ("", "auto"):
+        if not detected:
+            raise ValueError("연결된 AR0234 카메라가 없다 (v4l2-ctl --list-devices로 확인)")
+        return detected
+    devs = parse_device_list(text)
+    missing = [d for d in devs if d not in detected]
+    if missing:
+        raise ValueError(
+            f"지정한 카메라가 연결돼 있지 않다: {['/dev/video%d' % d for d in missing]} "
+            f"(연결된 AR0234: {detected or '없음'})")
+    return sorted(devs)
+
+
+def device_summary(devs):
+    """(로그 문장, 경고 여부). 기대 대수(4)보다 적으면 경고."""
+    msg = f"녹화 카메라 {len(devs)}대: {['/dev/video%d' % d for d in devs]}"
+    if len(devs) < EXPECTED_CAMERAS:
+        return msg + f" — 기대 {EXPECTED_CAMERAS}대보다 적다(빠진 카메라 연결 확인)", True
+    return msg, False
+
+
+def record_cmd(devs, lidar=False, output=""):
+    """ros2 bag record(mcap) 명령. output이 비면 현재 디렉터리에 rosbag2_<timestamp>/."""
+    topics = [camera_topic(d) for d in devs] + (LIDAR_TOPICS if lidar else [])
+    cmd = ["ros2", "bag", "record", "-s", "mcap"]
+    if output:
+        cmd += ["-o", output]
+    return cmd + topics

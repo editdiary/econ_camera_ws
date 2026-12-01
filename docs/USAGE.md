@@ -14,12 +14,12 @@ e-con AR0234 4-camera 모듈을 ROS2로 **연속 동기 수집**하고, 기록�
 
 | 실행 이름 | 파일 | 역할 |
 |---|---|---|
-| `capture` | `capture_node.py` | 카메라 4대를 단일 GStreamer 파이프라인으로 캡처 → JPEG 발행 |
+| `capture` | `capture_node.py` | 카메라 N대(기본 4대)를 단일 GStreamer 파이프라인으로 캡처 → JPEG 발행 |
 | `monitor` | `web_monitor_node.py` | 발행 토픽을 구독해 브라우저에서 2×2 실시간 확인(**구독 전용**) |
 | `bag_extract` | `bag_extract.py` | 녹화된 bag(mcap)을 동기 세트별 JPEG로 추출 |
 | `check_recording` | `tools/check_recording.py` | 녹화된 bag의 프레임 간격으로 FPS·끊김·4대 정렬 판정(§5) |
-| `record.launch.py` | `launch/` | `capture` + `ros2 bag record`(카메라 4토픽) 동시 기동 |
-| `record_all.launch.py` | `launch/` | `capture` + LiDAR + record(카메라4+LiDAR+TF, 8토픽) 동시 기동(§9) |
+| `record.launch.py` | `launch/` | `capture` + `ros2 bag record`(카메라 토픽만) 동시 기동. 카메라 자동 감지(§3-1) |
+| `record_all.launch.py` | `launch/` | `capture` + LiDAR + record(카메라 N + LiDAR·TF 4토픽) 동시 기동(§9) |
 | `record_lidar.launch.py` | `launch/` | 카메라 없이 LiDAR만 record(`/unilidar/*`+`/tf`, 4토픽)(§9) |
 
 전형적인 흐름:
@@ -82,12 +82,28 @@ source install/setup.bash        # 새 터미널마다 필요
 ### 3-1. 가장 간단한 방법 — 런치
 
 ```bash
-ros2 launch econ_camera_ros record.launch.py
+ros2 launch econ_camera_ros record.launch.py                    # 연결된 카메라 자동 감지(기본)
+ros2 launch econ_camera_ros record.launch.py devices:=0,1,2     # 장치 직접 지정
+ros2 launch econ_camera_ros record.launch.py output:=run01      # bag 폴더 이름 지정
 ```
 
-- `capture` 노드와 `ros2 bag record -s mcap`이 **함께** 뜬다.
-- 실행한 **현재 디렉터리**에 `rosbag2_<timestamp>/`(mcap)가 생성된다.
-- **Ctrl-C** 한 번이면 노드와 recorder가 함께 깔끔히 종료된다.
+- `capture` 노드와 `ros2 bag record -s mcap`이 **함께** 뜬다. **LiDAR 불필요**(카메라 토픽만 기록).
+- 실행한 **현재 디렉터리**에 `rosbag2_<timestamp>/`(mcap)가 생성된다(`output:=`이면 그 경로).
+- **Ctrl-C** 한 번이면 노드와 recorder가 함께 깔끔히 종료된다(`process has finished cleanly`).
+
+**런치 인자** (`record.launch.py`·`record_all.launch.py` 공통):
+
+| 인자 | 기본값 | 설명 |
+|---|---|---|
+| `devices` | `auto` | `auto` = 연결된 AR0234 전부(`v4l2-ctl` 카드명으로 감지). 또는 번호 목록 `0,1,2` |
+| `output` | (빈 값) | bag 폴더 경로. 비우면 `rosbag2_<timestamp>` |
+
+- **4대 미만이어도 녹화된다.** 시작 시 `[경고] 녹화 카메라 3대: [...] — 기대 4대보다 적다`가
+  찍히니, 의도한 구성이 아니면 Ctrl-C 후 연결을 확인한다. 토픽은 녹화 카메라 번호만
+  (`/camera0..2/...`) 기록되고 `check_recording.py`는 대수에 맞춰 판정한다.
+- `devices`에 **연결 안 된 번호**를 주면 녹화를 시작하지 않고 바로 에러로 끝난다
+  (`지정한 카메라가 연결돼 있지 않다: ['/dev/video3']`). 없는 장치를 파이프라인에 넣으면
+  GStreamer가 에러 없이 **전 카메라가 0프레임으로 멈추기** 때문이다(`capture` 노드도 같은 검사).
 
 **시작 직후 로그 흐름** (정상):
 
@@ -129,7 +145,7 @@ ros2 bag record -s mcap \
 
 | 파라미터 | 기본값 | 설명 |
 |---|---|---|
-| `devices` | `[0,1,2,3]` | 사용할 `/dev/videoN` 번호 목록 |
+| `devices` | `[0,1,2,3]` | 사용할 `/dev/videoN` 번호 목록(없는 장치가 있으면 시작 시 에러). 런치는 `devices` 인자로 전달 |
 | `width` | `1280` | 캡처 폭 |
 | `height` | `720` | 캡처 높이 |
 | `sync_mode` | `1` | `frame_sync`: 0=off, 1=30Hz, 2=60Hz |
@@ -137,8 +153,8 @@ ros2 bag record -s mcap \
 | `log_period_s` | `5.0` | 동기/프레임수 로그 주기(초) |
 | `warmup_s` | `4.0` | 발행 전 워밍업(프레임 폐기) 시간(초) |
 
-> 파라미터를 바꾼 촬영을 자주 쓴다면 `record.launch.py`의 `Node(...)`에 `parameters=[{...}]`
-> 를 추가하면 런치 하나로 끝낼 수 있다(현재는 기본값 고정).
+> 런치는 `devices`만 노드에 전달한다(나머지는 기본값). 다른 파라미터를 자주 바꾼다면
+> `record.launch.py`의 `Node(..., parameters=[...])`에 추가한다.
 
 ---
 
@@ -361,16 +377,22 @@ cd src/econ_camera_ros && python3 -m pytest test/ -q      # 18 passed
 
 ## 9. LiDAR 함께 수집 (카메라 + LiDAR 통합 bag)
 
-Unitree 4D LiDAR L2(IMU 내장)가 같은 ws에 통합되어 있다. 카메라 4대 + LiDAR 점군/IMU/TF를
-**단일 bag(mcap)** 으로 동시 녹화한다.
+Unitree 4D LiDAR L2(IMU 내장)가 같은 ws에 통합되어 있다. 카메라 + LiDAR 점군/IMU/TF를
+**단일 bag(mcap)** 으로 동시 녹화한다. 런치 인자(`devices`·`output`)는 §3-1과 같다.
 
 ```bash
 # 사전조건: 호스트 NIC 192.168.1.2/24, ping 192.168.1.62 OK
-ros2 launch econ_camera_ros record_all.launch.py
+ros2 launch econ_camera_ros record_all.launch.py                  # 카메라 자동 감지
+ros2 launch econ_camera_ros record_all.launch.py devices:=0,1,2   # 장치 직접 지정
 ```
 
-녹화 토픽(8): `/camera{0..3}/image_raw/compressed`, `/unilidar/cloud`, `/unilidar/imu`, `/tf`, `/tf_static`.
-`ros2 bag info <bag>`로 8토픽·메시지 수를 확인한다.
+녹화 토픽: `/camera{N}/image_raw/compressed`(녹화 카메라마다) + `/unilidar/cloud`, `/unilidar/imu`,
+`/tf`, `/tf_static`(4대면 8토픽). `ros2 bag info <bag>`로 토픽·메시지 수를 확인한다.
+
+> **LiDAR가 연결돼 있지 않아도 카메라는 정상 녹화된다** — LiDAR 노드는 UDP 대기만 하고
+> `/unilidar/*` 메시지 수가 0이 될 뿐이다. 그러니 LiDAR까지 녹화했다고 판단하려면 반드시
+> 녹화 후 `mapping/check_lidar_bag.py`(또는 `ros2 bag info`)로 LiDAR 메시지 수를 본다.
+> 카메라만 필요하면 §3-1 `record.launch.py`를 쓴다.
 
 **LiDAR만 녹화** (카메라 없이 라이다 점검·수집용):
 ```bash
