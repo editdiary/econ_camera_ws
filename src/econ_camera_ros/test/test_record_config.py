@@ -46,3 +46,19 @@ def test_record_cmd_with_lidar_and_output():
     cmd = rc.record_cmd([0, 1, 2], lidar=True, output="run01")
     assert cmd[5:7] == ["-o", "run01"]
     assert cmd[7:] == [rc.camera_topic(d) for d in (0, 1, 2)] + rc.LIDAR_TOPICS
+
+
+def test_ws_root_from_prefix():
+    assert rc.ws_root_from_prefix("/home/u/ws/install/econ_camera_ros") == "/home/u/ws"
+
+
+def test_output_path_default_is_lab_test_with_ros2_name():
+    from datetime import datetime
+    out = rc.output_path("", "/home/u/ws", now=datetime(2026, 12, 1, 17, 42, 5))
+    assert out == "/home/u/ws/data/lab_test/rosbag2_2026_12_01-17_42_05"
+
+
+def test_output_path_explicit_overrides(tmp_path, monkeypatch):
+    assert rc.output_path("/abs/run01", "/home/u/ws") == "/abs/run01"
+    monkeypatch.chdir(tmp_path)
+    assert rc.output_path("run01", "/home/u/ws") == str(tmp_path / "run01")

@@ -15,7 +15,7 @@
   판정(ROS 불필요, `pip install mcap`). 녹화 성공 판정은 모니터 화면이 아니라 이 도구로 한다.
 - `record.launch.py`: `capture` + `ros2 bag record -s mcap`(카메라 토픽만 명시 기록) 동시 기동.
   `record`·`record_all` 공통 런치 인자 `devices`(기본 `auto`=연결된 AR0234 자동 감지, 또는 `0,1,2`)·
-  `output`. 4대 미만이면 경고 후 녹화, 연결 안 된 번호는 시작 전 에러(없는 장치가 끼면 GStreamer가
+  `output`(기본 `<ws>/data/lab_test/rosbag2_<시각>`, 실행 위치 무관). 4대 미만이면 경고 후 녹화, 연결 안 된 번호는 시작 전 에러(없는 장치가 끼면 GStreamer가
   전 카메라 0프레임으로 조용히 멈춤). 해석 로직은 순수 모듈 `record_config.py`.
 - `record_all.launch.py`: `capture` + **LiDAR**(`unitree_lidar_ros2`) + `ros2 bag record -s mcap`
   (카메라 N + `/unilidar/cloud`·`/unilidar/imu` + `/tf`·`/tf_static`, 4대면 8토픽) 동시 기동.
@@ -97,6 +97,8 @@
     (`maps_selfmask/<name>_mapping/` = self mask·drain 적용 현행판, `map.pcd`+`map_clean.pcd`+`trajectory.tum`).
     260722에는 구버전 `maps/`도 대조용으로 남아 있다.
   - `data/extracted/<name>/` — bag별 추출 이미지(`frame_NNNNNN/cam{0..3}.jpg`+`sets.csv`). `<name>`: `raws{N}`=with-sun / `rawos{N}`=without-sun. bag↔map↔extracted를 같은 `<name>`으로 짝짓는다.
+  - `data/lab_test/` — `record`·`record_all` 런치의 **기본 bag 저장 위치**(`rosbag2_<시각>/`). 현장 수집본은
+    정리해 `data/sj_bags/<날짜>/bags/`로 옮긴다.
   - `data/calib_260723/`(cam-cam 캘리브)·`data/cam-lidar_calib_260724/`(cam-LiDAR 캘리브)·`data/bev/{review,dataset,annotations}/`(BEV 검수뷰·데이터셋·CVAT 업로드 묶음)·`data/_archive/`(폐기·임시 모음).
   `third_party/point_lio_unilidar`(upstream 원본 클론)는 빌드에 안 쓰이며
   (매핑은 `src/point_lio` 사용) gitignore 처리됨.

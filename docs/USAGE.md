@@ -84,11 +84,12 @@ source install/setup.bash        # 새 터미널마다 필요
 ```bash
 ros2 launch econ_camera_ros record.launch.py                    # 연결된 카메라 자동 감지(기본)
 ros2 launch econ_camera_ros record.launch.py devices:=0,1,2     # 장치 직접 지정
-ros2 launch econ_camera_ros record.launch.py output:=run01      # bag 폴더 이름 지정
+ros2 launch econ_camera_ros record.launch.py output:=~/bags/run01   # 저장 경로 지정
 ```
 
 - `capture` 노드와 `ros2 bag record -s mcap`이 **함께** 뜬다. **LiDAR 불필요**(카메라 토픽만 기록).
-- 실행한 **현재 디렉터리**에 `rosbag2_<timestamp>/`(mcap)가 생성된다(`output:=`이면 그 경로).
+- bag은 **실행 위치와 무관하게** `<ws>/data/lab_test/rosbag2_<timestamp>/`(mcap)에 생성된다
+  (`data/`는 gitignore). 시작 로그의 `bag 저장 경로: ...`로 확인한다. `output:=`이면 그 경로.
 - **Ctrl-C** 한 번이면 노드와 recorder가 함께 깔끔히 종료된다(`process has finished cleanly`).
 
 **런치 인자** (`record.launch.py`·`record_all.launch.py` 공통):
@@ -96,7 +97,7 @@ ros2 launch econ_camera_ros record.launch.py output:=run01      # bag 폴더 이
 | 인자 | 기본값 | 설명 |
 |---|---|---|
 | `devices` | `auto` | `auto` = 연결된 AR0234 전부(`v4l2-ctl` 카드명으로 감지). 또는 번호 목록 `0,1,2` |
-| `output` | (빈 값) | bag 폴더 경로. 비우면 `rosbag2_<timestamp>` |
+| `output` | (빈 값) | bag 폴더 경로(상대 경로는 실행 위치 기준, `~` 가능). 비우면 `<ws>/data/lab_test/rosbag2_<timestamp>`. **이미 있는 경로면 시작 전 에러**, 상위 폴더는 자동 생성 |
 
 - **4대 미만이어도 녹화된다.** 시작 시 `[경고] 녹화 카메라 3대: [...] — 기대 4대보다 적다`가
   찍히니, 의도한 구성이 아니면 Ctrl-C 후 연결을 확인한다. 토픽은 녹화 카메라 번호만

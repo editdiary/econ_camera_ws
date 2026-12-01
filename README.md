@@ -57,7 +57,7 @@ colcon build --packages-select econ_camera_ros
 source install/setup.bash
 
 # 3) 촬영 시작 (capture 노드 + bag 기록 동시 기동)
-ros2 launch econ_camera_ros record.launch.py     # → 현재 디렉터리에 rosbag2_<timestamp>/
+ros2 launch econ_camera_ros record.launch.py     # → data/lab_test/rosbag2_<timestamp>/ (실행 위치 무관)
 #    (연결된 카메라 자동 감지. 4대 미만이면 경고 후 그대로 녹화, devices:=0,1,2 로 지정 가능)
 
 # 4) (선택) 다른 터미널에서 실시간 확인
