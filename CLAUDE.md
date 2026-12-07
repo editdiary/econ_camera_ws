@@ -20,6 +20,13 @@
 - `record_all.launch.py`: `capture` + **LiDAR**(`unitree_lidar_ros2`) + `ros2 bag record -s mcap`
   (카메라 N + `/unilidar/cloud`·`/unilidar/imu` + `/tf`·`/tf_static`, 4대면 8토픽) 동시 기동.
   LiDAR가 없어도 카메라는 녹화된다(`/unilidar/*` 0개) — LiDAR 녹화 여부는 녹화 후 메시지 수로 확인.
+- `record_robot.launch.py`: `record_all` + **Vision60 로봇 토픽**(동료 robot_logger의 50개 중 형 정의가 있는 것)을
+  **한 bag**으로. 로봇은 도메인 123·CycloneDDS라 `domain_bridge`(apt `ros-humble-domain-bridge`)만 Cyclone+eno1
+  고정으로 띄워 우리 도메인(0)으로 옮긴다(카메라·LiDAR는 검증된 FastDDS 그대로, 로봇 쪽엔 구독자 1개 추가뿐).
+  LiDAR `/tf`는 로봇 `/tf`와 섞이지 않게 `/unilidar/tf`로 remap. `lidar:=false`·`robot_iface:=eno1` 인자.
+  토픽·형·DDS 설정은 순수 모듈 `robot_topics.py`, 수신 점검은 `tools/check_robot_topics.py`.
+  Ghost 전용 형 12토픽(draper_msgs 등 5패키지)은 정의가 없어 제외 — 그 ws를 먼저 source하면 자동 포함.
+  CycloneDDS는 eno1 고정 없으면 로봇 참가자를 못 찾는다(기본 Wi-Fi 선택).
 - `record_lidar.launch.py`: 카메라 없이 **LiDAR만** 녹화(`/unilidar/*`+`/tf`·`/tf_static`, 4토픽).
 - **LiDAR**(Unitree 4D L2): `src/unitree_lidar_ros2`(벤더 패키지) + `third_party/unitree_lidar_sdk`
   (prebuilt SDK). 이더넷 UDP(호스트 `192.168.1.2/24`). 절차·검증은 `docs/LIDAR.md`. 실기 검증만 남음.

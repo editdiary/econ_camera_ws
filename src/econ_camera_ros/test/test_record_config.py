@@ -62,3 +62,9 @@ def test_output_path_explicit_overrides(tmp_path, monkeypatch):
     assert rc.output_path("/abs/run01", "/home/u/ws") == "/abs/run01"
     monkeypatch.chdir(tmp_path)
     assert rc.output_path("run01", "/home/u/ws") == str(tmp_path / "run01")
+
+
+def test_record_cmd_extra_topics_dedup():
+    cmd = rc.record_cmd([0], output="o", extra_topics=rc.LIDAR_TOPICS_REMAPPED + ["/tf", "/tf"])
+    assert cmd[7:] == [rc.camera_topic(0)] + rc.LIDAR_TOPICS_REMAPPED + ["/tf"]
+    assert "/unilidar/tf" in cmd

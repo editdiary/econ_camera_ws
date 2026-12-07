@@ -14,6 +14,9 @@ from datetime import datetime
 
 EXPECTED_CAMERAS = 4
 LIDAR_TOPICS = ["/unilidar/cloud", "/unilidar/imu", "/tf", "/tf_static"]
+# record_robot: 로봇 /tf와 섞이지 않게 LiDAR 드라이버의 /tf를 /unilidar/tf로 remap해 기록한다.
+LIDAR_TF_REMAPPED = "/unilidar/tf"
+LIDAR_TOPICS_REMAPPED = ["/unilidar/cloud", "/unilidar/imu", LIDAR_TF_REMAPPED]
 DEFAULT_OUTPUT_DIR = os.path.join("data", "lab_test")  # ws 루트 기준
 
 
@@ -80,9 +83,13 @@ def output_path(output, ws_root, now=None):
     return os.path.join(ws_root, DEFAULT_OUTPUT_DIR, stamp)
 
 
-def record_cmd(devs, lidar=False, output=""):
-    """ros2 bag record(mcap) 명령. output이 비면 현재 디렉터리에 rosbag2_<timestamp>/."""
+def record_cmd(devs, lidar=False, output="", extra_topics=()):
+    """ros2 bag record(mcap) 명령. output이 비면 현재 디렉터리에 rosbag2_<timestamp>/.
+    extra_topics: 카메라(·LiDAR) 뒤에 붙일 토픽(중복은 한 번만)."""
     topics = [camera_topic(d) for d in devs] + (LIDAR_TOPICS if lidar else [])
+    for t in extra_topics:
+        if t not in topics:
+            topics.append(t)
     cmd = ["ros2", "bag", "record", "-s", "mcap"]
     if output:
         cmd += ["-o", output]
