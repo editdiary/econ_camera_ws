@@ -79,8 +79,8 @@ ROBOT_TOPIC_SPECS = [
 ROBOT_TOPICS = [t for t, _, _ in ROBOT_TOPIC_SPECS]
 EVENT_TOPICS = {t for t, k, _ in ROBOT_TOPIC_SPECS if k == "event"}
 
-# Ghost 전용 메시지 형 — 이 ws/humble엔 정의가 없어 그대로는 기록 불가(rosbag2가 건너뜀).
-# 정의 원본은 로봇(Xavier), Orin엔 동료의 ~/rtk_nav_ws에 미러 설치(다른 계정, 읽기 권한 없음).
+# Ghost 전용 메시지 형 — humble 기본엔 없다. 동료 ws에서 정의·빌드 파일만 복사한 src/ghost_msgs/
+# (gitignore, README 참고)를 빌드해 쓴다. 없으면 bridgeable_topics가 해당 토픽을 뺀다.
 CUSTOM_TYPE_PACKAGES = [
     "draper_msgs",
     "robot_control_msgs",

@@ -79,3 +79,6 @@ third_party/point_lio_unilidar/
 
 # 데이터·산출물 모음 (수집 bag·추출 이미지·캘리브/LIO 산출물 등 전부 이 아래)
 data/
+
+# Ghost(Vision60) 전용 메시지 정의 — 동료 ws에서 복사, 외부 정의라 커밋 안 함 (src/ghost_msgs/README.md)
+src/ghost_msgs/
