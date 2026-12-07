@@ -26,7 +26,7 @@
   LiDAR `/tf`는 로봇 `/tf`와 섞이지 않게 `/unilidar/tf`로 remap. `lidar:=false`·`robot_iface:=eno1` 인자.
   토픽·형·DDS 설정은 순수 모듈 `robot_topics.py`, 수신 점검은 `tools/check_robot_topics.py`.
   Ghost 전용 형 12토픽(draper_msgs 등 5패키지)은 동료 ws에서 정의만 복사한 **`src/ghost_msgs/`(gitignore)**로
-  빌드해 포함(48/50 브리지 실측). 새 장비에선 이 폴더가 없으니 다시 복사해 빌드해야 하며, 없으면 런치가 자동 제외.
+  빌드해 포함(50/50 브리지; rtk_nav 2개는 주행 도구 켤 때만 발행). 새 장비에선 이 폴더가 없으니 다시 복사해 빌드해야 하며, 없으면 런치가 자동 제외.
   CycloneDDS는 eno1 고정 없으면 로봇 참가자를 못 찾는다(기본 Wi-Fi 선택).
 - `record_lidar.launch.py`: 카메라 없이 **LiDAR만** 녹화(`/unilidar/*`+`/tf`·`/tf_static`, 4토픽).
 - **LiDAR**(Unitree 4D L2): `src/unitree_lidar_ros2`(벤더 패키지) + `third_party/unitree_lidar_sdk`

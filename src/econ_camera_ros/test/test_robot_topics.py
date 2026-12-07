@@ -24,7 +24,7 @@ def test_bridgeable_topics_skips_missing_types():
     assert len(keep) + len(skipped) == len(ROBOT_TOPIC_SPECS)
     kept = dict(keep)
     assert kept["/mcu/state/vel"] == "geometry_msgs/msg/TwistStamped"
-    assert "/mcu/state/d_imu" not in kept and "/rtk_nav/state" not in kept
+    assert "/mcu/state/d_imu" not in kept and kept["/rtk_nav/state"] == "std_msgs/msg/String"
     keep_all, _ = bridgeable_topics(std | {"draper_msgs"})
     assert "/mcu/state/d_imu" in dict(keep_all)
 

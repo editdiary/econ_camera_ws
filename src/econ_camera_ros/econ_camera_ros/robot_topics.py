@@ -19,7 +19,7 @@ ROBOT_RMW = "rmw_cyclonedds_cpp"
 ROBOT_IFACE = "eno1"
 
 # (토픽, 종류, 메시지 형) — 종류: "state"=계속 나옴, "event"=누가 보낼 때만(정지 상태 0건 정상).
-# 형은 2026-12-07 도메인 123 `ros2 topic list -t` 실측. None = 측정 때 발행자가 없어 형 미상(브리지 불가).
+# 형은 2026-12-07 도메인 123 `ros2 topic list -t` 실측. None = 형 미상(브리지 불가). rtk_nav 2개는 동료 소스에서 확인.
 ROBOT_TOPIC_SPECS = [
     # 로봇(MCU) 상태
     ("/mcu/state/vel", "state", "geometry_msgs/msg/TwistStamped"),
@@ -73,8 +73,9 @@ ROBOT_TOPIC_SPECS = [
     ("/tf", "state", "tf2_msgs/msg/TFMessage"),
     ("/tf_static", "state", "tf2_msgs/msg/TFMessage"),
     ("/odom", "state", "nav_msgs/msg/Odometry"),
-    ("/rtk_nav/state", "state", None),
-    ("/rtk_nav/alive", "state", None),
+    # 주행 도구(rtk_nav node.py)를 켤 때만 발행 — 평소 0건이 정상이라 event로 분류
+    ("/rtk_nav/state", "event", "std_msgs/msg/String"),
+    ("/rtk_nav/alive", "event", "std_msgs/msg/String"),
 ]
 ROBOT_TOPICS = [t for t, _, _ in ROBOT_TOPIC_SPECS]
 EVENT_TOPICS = {t for t, k, _ in ROBOT_TOPIC_SPECS if k == "event"}
