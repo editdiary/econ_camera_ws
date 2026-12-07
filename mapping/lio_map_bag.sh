@@ -100,6 +100,7 @@ if [ "$PREVIEW" = 1 ] && [ -f "$OUT/map.pcd" ]; then
     mkdir -p "$OUT/preview"
     python3 "$MAP_DIR/pcd_preview.py" "$OUT/map.pcd" "$OUT/preview" || true
     python3 "$MAP_DIR/bev_grid.py"   "$OUT/map.pcd" "$OUT/preview" || true
+    python3 "$MAP_DIR/pc_html.py"    "$OUT/map.pcd" "$OUT/preview" || true   # 3D 뷰어 map_3d.html
 fi
 
 echo "[lio_map_bag] 완료 → $OUT"

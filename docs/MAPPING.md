@@ -8,6 +8,7 @@
 - `mapping/lio_map_bag.sh` — bag → 산출물 오케스트레이터.
 - `mapping/pose_logger.py` — `/aft_mapped_to_init` → `trajectory.tum`.
 - `mapping/pcd_preview.py`, `mapping/bev_grid.py` — 헤드리스 PNG 시각화(numpy).
+- `mapping/pc_html.py` — `map.pcd`(+궤적) → 브라우저 3D 뷰어 `preview/map_3d.html`(단일 파일·오프라인, numpy).
 - `mapping/check_lidar_bag.py` — 매핑 전 `/unilidar/cloud` 사전점검(프레임수·rate·빈프레임) + BEV PNG.
 - `mapping/check_self_points.py` — 매핑 후 맵에 수집자(사람)가 남았는지 판정(§6.5).
 - `mapping/pcd_denoise.py` — 매핑 후 `map.pcd` 고립 노이즈 제거 → `map_clean.pcd`(§6.6).
@@ -27,7 +28,7 @@ source install/setup.bash
 # 예: ./mapping/lio_map_bag.sh data/sj_bags/260722/bags/record-all_with-sun_1 \
 #         data/sj_bags/260722/maps_selfmask/raws1_mapping
 ```
-- `--no-preview` : 미리보기 PNG 생략.
+- `--no-preview` : 미리보기(PNG·3D HTML) 생략.
 - `--max-secs N` : bag 재생을 N초에서 중단(LIO 발산/오염 구간 제외). realtime 재생이라 벽시계≈bag 시간.
 - 소요: bag 재생 시간 + 초기화 ~10초.
 
@@ -44,6 +45,7 @@ python3 mapping/pcd_denoise.py <출력_폴더>/map.pcd     # → map_clean.pcd
 | `trajectory.tum` | ego pose 시퀀스 `t tx ty tz qx qy qz qw` (BEV의 핵심) |
 | `run_info.txt` | bag·git·pose 수·map point 수 |
 | `preview/*.png` | top-down/side, BEV height/density 미리보기 |
+| `preview/map_3d.html` | 3D 뷰어(드래그 회전·휠 확대, [C] 높이/반사강도, [T] 궤적). 정보창에 z 범위·**바닥 추정 z**(하위 1%)·궤적 길이. 원점 = 녹화 시작 때 LiDAR(바닥≠0) |
 
 `map_clean.pcd` 는 `lio_map_bag.sh` 가 자동으로 만들지 않는다(§6.6을 따로 실행). 없으면 `map.pcd`
 를 그대로 써도 되지만 고립 flyer 가 BEV 에서 허위 obstacle 셀이 될 수 있다.
@@ -58,6 +60,7 @@ python3 mapping/pcd_denoise.py <출력_폴더>/map.pcd     # → map_clean.pcd
 
 ## 5. 시각화
 - 헤드리스: `python3 mapping/pcd_preview.py <pcd> [out]`, `mapping/bev_grid.py <pcd> [out]`.
+- 3D(브라우저): `python3 mapping/pc_html.py <map.pcd> [out]` — 기존 맵 폴더에도 따로 돌려 `map_3d.html`을 만들 수 있다(`--voxel 0.03`, `--max-points 600000`).
 - 디스플레이: `pcl_viewer map.pcd`(`sudo apt install pcl-tools`), 또는 RViz2
   (`ros2 launch point_lio mapping_unilidar_l2.launch.py rviz:=true` 실시간).
 
