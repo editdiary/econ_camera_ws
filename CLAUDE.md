@@ -49,12 +49,14 @@
   보존(open3d 경유 시 소실). `lio_map_bag.sh`가 자동 실행하지 않으니 따로 돌린다. `docs/MAPPING.md §6.6`.
   **self mask**: `map.pcd`는 필터 없는 누적 원장(동적물체 제거·carving 전무)이라 카트를 끄는
   수집자가 그대로 적립되고, 사람이 카트 뒤 0.85m를 따라오므로 **지나간 경로가 사람으로 덧칠**된다.
-  `pcd_save.self_mask_*`(unilidar_l2.yaml, 기본 ON: **축정렬 박스** x −1.5~−0.45·|y|<0.35·z<1.0)로
+  `pcd_save.self_mask_*`(unilidar_l2.yaml, **축정렬 박스** x −1.5~−0.45·|y|<0.35·z<1.0)로
   제거(잔재 −62%). **정합(ikd-Tree)에는 남기고 `map.pcd` 누적에서만 뺀다** — 라이다가 바닥을 못 봐
   수직이 약한데 사람 점이 높이 기준 역할을 해서, 전처리에서 빼면 z 드리프트가 +0.19→+0.67m로
   악화된다(재현 확인). **부채꼴 금지** — 통로가 좁아 좌우 0.33~0.58m에 실제 구조물이 있어 벽을
   갉아먹는다. 같은 이유로 `blind` 키우기도 금지. 판정은 `mapping/check_self_points.py`
   (궤적 거리 아닌 pose 바디프레임 박스 카운트, `--png`로 y-z 단면 검수뷰). 근거는 `docs/MAPPING.md §6.5`.
+  **2026-12-08부터 기본 OFF**(Vision60 장착 수집엔 수집자가 없음) — 카트 bag은 `lio_map_bag.sh --self-mask`
+  (런치 인자 `self_mask:=true`, YAML보다 우선)로 켠다. 적용 여부는 `run_info.txt`의 `self_mask:`.
   **260722 재매핑 완료(2026-08-10)** → `data/sj_bags/260722/maps_selfmask/`(7종, `map_clean.pcd` 포함).
   잘림 0/7, 궤적 40.9~44.0m로 수렴, 코어 잔재 −61~−96%, 구 maps/에서 붕괴했던 rawos1·rawos3 복구.
   **하류는 이 폴더를 쓴다.** 구 `data/sj_bags/260722/maps/`는 대조용 보관(`lidaronly_mapping`은 거기만 있음).

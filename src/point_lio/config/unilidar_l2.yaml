@@ -67,7 +67,9 @@
             #  그 벽은 |y|>=0.35 부터 나타난다. 그래서 섹터(부채꼴)가 아니라 박스여야 한다.
             #  부채꼴로 하면 yaw 150° 부근에서 벽까지 0.5/sin(30°)=1.0 m 라 벽 모서리를 갉아먹는다.
             #  사람이 옆으로 걸은 구간이 남으면 self_y_abs 를, 더 붙어 걸었으면 self_x_max 를 조정.
-            self_mask_en: true
+            # 기본 OFF(2026-12-08~): 로봇(Vision60) 장착 수집엔 뒤따르는 수집자가 없다. 카트 bag 재매핑은
+            #  lio_map_bag.sh --self-mask (런치 인자 self_mask:=true)로 켠다 — 이 값보다 런치 인자가 우선.
+            self_mask_en: false
             self_x_min: -1.5        # 이보다 뒤(더 먼 곳)는 건드리지 않음
             self_x_max: -0.45       # x < self_x_max 만 대상(전방·측면은 무조건 보존)
             self_y_abs: 0.35        # |y| < 0.35 (벽은 0.35 부터라 여기가 경계)

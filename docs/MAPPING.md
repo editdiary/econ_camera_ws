@@ -30,6 +30,9 @@ source install/setup.bash
 ```
 - `--no-preview` : 미리보기(PNG·3D HTML) 생략.
 - `--max-secs N` : bag 재생을 N초에서 중단(LIO 발산/오염 구간 제외). realtime 재생이라 벽시계≈bag 시간.
+- `--self-mask` : 카트 뒤 수집자 박스를 `map.pcd`에서 제거(§6.5). **카트 수집 bag 전용**, 기본 OFF
+  (2026-12-08~ 로봇 장착 수집이 기본). 260722 등 카트 bag을 `maps_selfmask/`와 같은 조건으로 재매핑할 땐 반드시 붙인다.
+  적용 여부는 `run_info.txt`의 `self_mask:` 줄에 남는다.
 - 소요: bag 재생 시간 + 초기화 ~10초.
 
 매핑이 끝나면 **고립 노이즈 제거**(§6.6)를 이어서 돌린다:
@@ -128,7 +131,9 @@ python3 mapping/pcd_denoise.py <출력_폴더>/map.pcd     # → map_clean.pcd
 그래서 마스크는 **`map.pcd` 누적 단계에만** 건다(`laserMapping.cpp` `publish_frame_world()` 의
 `pcd_save` 블록). `feats_down_body[i]` 와 `feats_down_world[i]` 는 같은 점이라(`pointBodyToWorld`
 가 인덱스 그대로 변환) body 좌표로 판정하고 world 점을 버린다. 설정은
-`config/unilidar_l2.yaml` 의 `pcd_save.self_mask_*`, 기본값 `x -1.5~-0.45 / |y|<0.35 / z<1.0`, 기본 ON.
+`config/unilidar_l2.yaml` 의 `pcd_save.self_mask_*`, 기본값 `x -1.5~-0.45 / |y|<0.35 / z<1.0`.
+켜고 끄기는 런치 인자 `self_mask:=true|false`(YAML보다 우선) = `lio_map_bag.sh --self-mask`. **기본 OFF**
+(2026-12-08: Vision60 장착 수집으로 전환 — 뒤따르는 수집자가 없어 박스가 실제 구조물·바닥만 지운다).
 
 결과: **맵은 사람이 지워지고, 궤적은 마스크 없을 때와 동일**하다.
 

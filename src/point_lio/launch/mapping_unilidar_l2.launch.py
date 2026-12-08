@@ -3,6 +3,7 @@ from launch.actions import GroupAction, DeclareLaunchArgument
 from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 
 
@@ -11,6 +12,12 @@ def generate_launch_description():
     rviz_arg = DeclareLaunchArgument(
         'rviz', default_value='true',
         description='Flag to launch RViz.')
+
+    # self mask(map.pcd 누적에서 카트 뒤 수집자 박스 제거). 로봇 장착 수집은 false(기본),
+    # 카트 bag 재매핑은 true. YAML의 pcd_save.self_mask_en 보다 우선한다.
+    self_mask_arg = DeclareLaunchArgument(
+        'self_mask', default_value='false',
+        description='Drop the collector box behind the LiDAR from map.pcd (cart data only).')
 
     # Node parameters, including those from the YAML configuration file
     laser_mapping_params = [
@@ -29,6 +36,7 @@ def generate_launch_description():
             'filter_size_map': 0.1,  # Options: 0.5, 0.3, 0.15, 0.1
             'cube_side_length': 1000.0,  # Option: 1000
             'runtime_pos_log_enable': False,  # Option: True
+            'pcd_save.self_mask_en': ParameterValue(LaunchConfiguration('self_mask'), value_type=bool),
         }
     ]
 
@@ -58,6 +66,7 @@ def generate_launch_description():
     # Assemble the launch description
     ld = LaunchDescription([
         rviz_arg,
+        self_mask_arg,
         laser_mapping_node,
         GroupAction(
             actions=[rviz_node],

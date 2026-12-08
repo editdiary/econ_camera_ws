@@ -1,19 +1,22 @@
 #!/bin/bash
 # lio_map_bag.sh — bag을 Point-LIO로 매핑해 {map.pcd, trajectory.tum, run_info, preview} 생성
-# 사용법: ./mapping/lio_map_bag.sh <bag_path> <out_dir> [--no-preview] [--max-secs N]
+# 사용법: ./mapping/lio_map_bag.sh <bag_path> <out_dir> [--no-preview] [--max-secs N] [--self-mask]
+#   --self-mask  : 카트 뒤 수집자 박스를 map.pcd 에서 제거(카트 bag 전용). 기본 OFF = 로봇 장착 수집.
 #   --max-secs N : bag 재생을 N초에서 중단(온전한 구간만 매핑). LIO 발산·낙하 등
 #                  오염 구간을 잘라낼 때 사용. 재생은 realtime이라 벽시계 N초 ≈ bag N초.
 set -uo pipefail
 
-BAG="${1:?사용법: $0 <bag_path> <out_dir> [--no-preview] [--max-secs N]}"
-OUT="${2:?사용법: $0 <bag_path> <out_dir> [--no-preview] [--max-secs N]}"
+BAG="${1:?사용법: $0 <bag_path> <out_dir> [--no-preview] [--max-secs N] [--self-mask]}"
+OUT="${2:?사용법: $0 <bag_path> <out_dir> [--no-preview] [--max-secs N] [--self-mask]}"
 PREVIEW=1
 MAX_SECS=0
+SELF_MASK=false
 shift 2
 while [ $# -gt 0 ]; do
     case "$1" in
         --no-preview) PREVIEW=0 ;;
         --max-secs)   MAX_SECS="${2:?--max-secs 뒤에 초 값 필요}"; shift ;;
+        --self-mask)  SELF_MASK=true ;;
         *) echo "[lio_map_bag] 알 수 없는 인자: $1" >&2; exit 2 ;;
     esac
     shift
@@ -31,7 +34,7 @@ source /opt/ros/humble/setup.bash
 source "$WS/install/setup.bash"
 set -u
 
-echo "[lio_map_bag] bag=$BAG  out=$OUT"
+echo "[lio_map_bag] bag=$BAG  out=$OUT  self_mask=$SELF_MASK"
 rm -f "$PCD_SRC"   # 이전 실행 잔여 맵 제거
 
 # 1) 궤적 로거 (백그라운드)
@@ -39,7 +42,7 @@ python3 "$MAP_DIR/pose_logger.py" "$OUT/trajectory.tum" &
 LOGGER_PID=$!
 
 # 2) 매핑 노드 (프로세스 그룹 분리)
-setsid ros2 launch point_lio mapping_unilidar_l2.launch.py rviz:=false \
+setsid ros2 launch point_lio mapping_unilidar_l2.launch.py rviz:=false self_mask:=$SELF_MASK \
     > "$OUT/point_lio.log" 2>&1 &
 NODE_PGID=$!
 
@@ -89,6 +92,8 @@ fi
 {
     echo "bag: $BAG"
     echo "git: $(git -C "$WS" rev-parse HEAD 2>/dev/null || echo unknown)"
+    echo "self_mask: $SELF_MASK"
+    [ "$MAX_SECS" -gt 0 ] && echo "max_secs: $MAX_SECS"
     echo "poses: $(wc -l < "$OUT/trajectory.tum" 2>/dev/null || echo 0)"
     # 궤적이 bag 길이만큼 나왔는지 = 뒷부분이 잘리지 않았는지 판단 근거
     [ -s "$OUT/trajectory.tum" ] && echo "traj_span_s: $(awk 'NR==1{a=$1} {b=$1} END{printf "%.1f", b-a}' "$OUT/trajectory.tum")"
