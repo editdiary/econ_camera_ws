@@ -25,6 +25,9 @@
   고정으로 띄워 우리 도메인(0)으로 옮긴다(카메라·LiDAR는 검증된 FastDDS 그대로, 로봇 쪽엔 구독자 1개 추가뿐).
   LiDAR `/tf`는 로봇 `/tf`와 섞이지 않게 `/unilidar/tf`로 remap. `lidar:=false`·`robot_iface:=eno1` 인자.
   토픽·형·DDS 설정은 순수 모듈 `robot_topics.py`, 수신 점검은 `tools/check_robot_topics.py`.
+  **녹화 전 통합 점검** `tools/preflight.py`: eno1 주소(로봇·LiDAR, NM 프로필 저장 여부)·LiDAR/로봇 ping·카메라 대수·
+  ws/domain_bridge/Ghost 형·잔류 녹화·robot_logger·sim_node·로봇 토픽 10초 시험을 ✅/⚠️/❌ 요약(❌면 종료코드 1, `--quick`).
+  평소 발행자 없는 `/gx5/device/status`·`/odom`은 `robot_topics.SILENT_TOPICS`로 문제에서 제외.
   Ghost 전용 형 12토픽(draper_msgs 등 5패키지)은 동료 ws에서 정의만 복사한 **`src/ghost_msgs/`(gitignore)**로
   빌드해 포함(50/50 브리지; rtk_nav 2개는 주행 도구 켤 때만 발행). 새 장비에선 이 폴더가 없으니 다시 복사해 빌드해야 하며, 없으면 런치가 자동 제외.
   CycloneDDS는 eno1 고정 없으면 로봇 참가자를 못 찾는다(기본 Wi-Fi 선택).
@@ -97,7 +100,7 @@
   `gather_annotations.py`, 단일 `label.png`(0/1/2)·기본 80×80. LiDAR 라벨은 §B 가 대체했으므로
   **새 데이터 생성에 쓰지 않는다** — `data/bev/dataset/` 의 기존 산출물 해석용으로만 남긴다.
   `docs/BEV_AUTOLABEL.md 부록 A`.
-- 순수 로직 테스트 41개 통과(`cd src/econ_camera_ros && source /opt/ros/humble/setup.bash && python3 -m pytest test/ --ignore=test/test_ipm_video_tool.py`;
+- 순수 로직 테스트 55개 통과(`cd src/econ_camera_ros && source /opt/ros/humble/setup.bash && python3 -m pytest test/ --ignore=test/test_ipm_video_tool.py`;
   `test_ipm_video_tool.py`는 ws 루트에서 `python3 -m pytest src/econ_camera_ros/test/test_ipm_video_tool.py`).
 - **폴더**: 수집 bag·추출 이미지·캘리브/LIO 산출물 등 모든 데이터·산출물은 `data/`(gitignore)
   한 곳으로 모은다. 하위 구조:

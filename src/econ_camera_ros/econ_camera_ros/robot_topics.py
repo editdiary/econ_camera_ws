@@ -79,6 +79,11 @@ ROBOT_TOPIC_SPECS = [
 ]
 ROBOT_TOPICS = [t for t, _, _ in ROBOT_TOPIC_SPECS]
 EVENT_TOPICS = {t for t, k, _ in ROBOT_TOPIC_SPECS if k == "event"}
+# 동료 기록기 목록엔 있지만 평소 발행자가 없는 토픽(2026-12-07·08 실측). 브리지·녹화엔 그대로 두되
+# 점검 도구는 '문제'로 세지 않는다 — 매번 ❌가 떠서 진짜 문제를 가리지 않게.
+SILENT_TOPICS = {"/gx5/device/status", "/odom"}
+# 로봇 컴퓨터(Xavier) — 로봇망 연결 확인(ping)용.
+ROBOT_HOST = "192.168.168.105"
 
 # Ghost 전용 메시지 형 — humble 기본엔 없다. 동료 ws에서 정의·빌드 파일만 복사한 src/ghost_msgs/
 # (gitignore, README 참고)를 빌드해 쓴다. 없으면 bridgeable_topics가 해당 토픽을 뺀다.
