@@ -99,10 +99,9 @@ python3 calibration/cam_lidar/solve_extrinsic.py corrs.json \
   --holdout 3 --stage 1          # 초기값 자동(대응점 PnP). 손으로 주려면 --init-rpy R P Y --init-xyz X Y Z
 ```
 
-- `--init-rpy`/`--init-xyz`는 라이다가 front 카메라 프레임 기준으로 대략 어느 방향·위치에
-  있는지 자로 잰 근사치(도/미터)면 충분하다 — 처음 실행이라 `calib.yaml`에 기존
-  `T_front_lidar`가 없으면 **필수**. 이미 값이 있으면(2단계 재보정 등) 생략 가능하고 그 값을
-  초기값으로 쓴다.
+- 초기값 우선순위: `--init-rpy`/`--init-xyz`(손 근사치) → `calib.yaml`의 기존 `T_front_lidar`
+  (2단계 재보정 등) → 둘 다 없으면 **대응점 PnP 자동 추정**. `--init-auto`는 앞의 둘을 무시하고
+  자동 추정을 강제한다.
 - `--holdout N`으로 지정한 개수만큼 `corrs.json`의 **뒤쪽 N개**를 학습에서 빼고, 학습된 T로
   재투영만 해서 별도 RMS를 낸다(과적합 확인용). 홀드아웃 대응점이 카메라별로 골고루 섞여
   있도록 `corrs.json` 순서에 유의한다.
