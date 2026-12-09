@@ -87,11 +87,31 @@ def render_into(cam, img, rays_ref, R_cam_ref):
     return out, w
 
 
-def add_common_args(p: argparse.ArgumentParser, default_out):
-    p.add_argument("--calib", default="data/calib_260723/calib.yaml")
-    p.add_argument("--orientation", default="data/calib_260723/orientation.json")
+def add_common_args(p: argparse.ArgumentParser, kind):
+    # calib/orientation 은 필수: 기본값이 있으면 리그가 바뀐 뒤에도 옛 캘리브가 조용히 쓰인다.
+    p.add_argument("--calib", required=True, help="calib.yaml (예: data/calib_<리그>_<날짜>/calib.yaml)")
+    p.add_argument("--orientation", required=True, help="orientation.json (camN ↔ 방향)")
     p.add_argument("--images", required=True,
-                   help="frame_XXXXXX/cam{0..3}.jpg 를 담은 루트 디렉터리")
+                   help="frame_XXXXXX/camN.jpg 를 담은 루트 디렉터리")
     p.add_argument("--frames", default="", help='예: "0,10,20" 또는 "0-499:50" (기본: 등간격 6장)')
-    p.add_argument("--out", default=default_out, help="PNG 출력 디렉터리")
+    p.add_argument("--out", default=None,
+                   help=f"PNG 출력 디렉터리 (기본: <calib.yaml 폴더>/verify/{kind})")
+    p.set_defaults(_verify_kind=kind)
     return p
+
+
+def resolve_out(a):
+    """--out 미지정이면 calib.yaml 옆 verify/<kind>."""
+    if a.out:
+        return Path(a.out)
+    return Path(a.calib).resolve().parent / "verify" / a._verify_kind
+
+
+def adjacent_name_pairs(names):
+    """시야가 겹치는 인접 방향 쌍(cam_layout 과 동일 규칙: 4대 링, 3대 체인 left-front-right)."""
+    import sys
+    pkg = Path(__file__).resolve().parents[2] / "src" / "econ_camera_ros"
+    if str(pkg) not in sys.path:
+        sys.path.insert(0, str(pkg))
+    from econ_camera_ros.cam_layout import adjacent_pairs
+    return adjacent_pairs({f"cam{i}": n for i, n in enumerate(names)})

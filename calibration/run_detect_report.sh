@@ -19,13 +19,14 @@ EXTRA=("$@")   # kalibr_detect_report.py 로 그대로 전달할 옵션들
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 LAYOUT="$SCRIPT_DIR/../src/econ_camera_ros/econ_camera_ros/cam_layout.py"
 
-# orientation.json 이 있으면 run_kalibr.sh 와 같은 링 순서 토픽을 사용(일관성).
+# orientation.json 이 있으면 run_kalibr.sh 와 같은 인접 순서 토픽을 사용(일관성).
 if [ -f "$DATA_DIR/orientation.json" ]; then
   TOPICS="$(python3 "$LAYOUT" "$DATA_DIR/orientation.json" --topics)"
   echo "orientation.json 적용 → 토픽 순서: $TOPICS"
 else
-  TOPICS="/cam0/image_raw /cam1/image_raw /cam2/image_raw /cam3/image_raw"
-  echo "orientation.json 없음 → 기본 순서 cam0~3"
+  # dataset/ 에 있는 camN 폴더 전부(3대·4대 공통)
+  TOPICS="$(ls -d "$DATA_DIR"/dataset/cam* 2>/dev/null | xargs -n1 basename | sort -V | sed 's|.*|/&/image_raw|' | tr '\n' ' ')"
+  echo "orientation.json 없음 → dataset/ 번호 순서: $TOPICS"
 fi
 
 [ -d "$DATA_DIR/dataset" ]        || { echo "ERROR: $DATA_DIR/dataset 없음 (kalibr_bridge 먼저 실행)"; exit 1; }

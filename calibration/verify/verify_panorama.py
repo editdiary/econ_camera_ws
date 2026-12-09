@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""360° 원통 파노라마 스티칭: extrinsic 으로 4대를 하나의 파노라마에 합성.
+"""360° 원통 파노라마 스티칭: extrinsic 으로 카메라(3·4대)를 하나의 파노라마에 합성.
+
+3대(front/left/right)면 뒤쪽은 빈 영역으로 남는 게 정상.
 
 intrinsic(각 카메라가 잘 펴지는가)과 extrinsic(카메라 간 상대자세가 맞는가)을 동시에
 검증한다. 이음새에서 장면이 매끄럽게 이어지면 양쪽 다 양호. 회전-전용 근사라 가까운
@@ -15,14 +17,14 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from common import add_common_args, label, list_frames, load_frame, parse_frames, render_into
+from common import add_common_args, resolve_out, label, list_frames, load_frame, parse_frames, render_into
 from ds_model import load_rig
 from rectify import cylindrical_rays
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    add_common_args(p, default_out="data/calib_260723/verify/panorama")
+    add_common_args(p, "panorama")
     p.add_argument("--width", type=int, default=2400, help="파노라마 가로(360도)")
     p.add_argument("--height", type=int, default=700)
     p.add_argument("--vfov", type=float, default=120.0, help="세로 화각(도) — 파노라마 높이 스케일")
@@ -30,7 +32,7 @@ def main():
 
     rig = load_rig(a.calib, a.orientation)
     frames = parse_frames(a.frames, list_frames(a.images))
-    out = Path(a.out)
+    out = resolve_out(a)
     out.mkdir(parents=True, exist_ok=True)
     if not frames:
         print("선택된 프레임 없음"); return
@@ -38,7 +40,7 @@ def main():
     # front 프레임 기준, 방위각 [-180,180] 전방위 원통 ray
     hh = int(a.width * (a.vfov / 360.0))
     rays = cylindrical_rays(a.width, min(hh, a.height), hfov_deg=360.0, az_span_deg=360.0)
-    front_name = rig.idx_to_name[0]
+    front_name = "front" if "front" in rig.cams_by_name else rig.idx_to_name[rig.indices[0]]
 
     # 카메라별 색상(hard-seam 시각화용)
     tints = {0: (60, 60, 255), 1: (60, 255, 60), 2: (255, 160, 60), 3: (255, 60, 200)}

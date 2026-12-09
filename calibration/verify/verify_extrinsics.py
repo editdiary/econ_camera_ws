@@ -14,7 +14,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from common import add_common_args, label, list_frames, load_frame, parse_frames, render_into
+from common import add_common_args, adjacent_name_pairs, resolve_out, label, list_frames, load_frame, parse_frames, render_into
 from ds_model import load_rig
 from rectify import cylindrical_rays
 
@@ -31,7 +31,7 @@ def checkerboard(a_img, b_img, mask, tile=48):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    add_common_args(p, default_out="data/calib_260723/verify/extrinsics")
+    add_common_args(p, "extrinsics")
     p.add_argument("--fov", type=float, default=200.0, help="기준 카메라 원통 수평화각(도)")
     p.add_argument("--width", type=int, default=1500)
     p.add_argument("--height", type=int, default=650)
@@ -39,13 +39,19 @@ def main():
 
     rig = load_rig(a.calib, a.orientation)
     frames = parse_frames(a.frames, list_frames(a.images))
-    out = Path(a.out)
+    out = resolve_out(a)
     out.mkdir(parents=True, exist_ok=True)
     if not frames:
         print("선택된 프레임 없음"); return
 
     idxs = rig.indices
-    pairs = [(idxs[i], idxs[(i + 1) % len(idxs)]) for i in range(len(idxs))]  # 링 인접쌍
+    name_to_idx = {n: i for i, n in rig.idx_to_name.items()}
+    # 인접 쌍: 4대 링(front-right-rear-left), 3대 체인(left-front-right). front 가 있으면 base.
+    pairs = []
+    for na, nb in adjacent_name_pairs(list(rig.idx_to_name.values())):
+        if nb == "front":
+            na, nb = nb, na
+        pairs.append((name_to_idx[na], name_to_idx[nb]))
     rays = cylindrical_rays(a.width, a.height, hfov_deg=a.fov)
 
     for fn in frames:

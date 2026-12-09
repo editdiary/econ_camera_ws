@@ -15,21 +15,21 @@ from pathlib import Path
 
 import cv2
 
-from common import add_common_args, hstack_pad, label, list_frames, load_frame, parse_frames
+from common import add_common_args, resolve_out, hstack_pad, label, list_frames, load_frame, parse_frames
 from ds_model import load_rig
 from rectify import cylindrical_rays, pinhole_rays, render
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    add_common_args(p, default_out="data/calib_260723/verify/undistort")
+    add_common_args(p, "undistort")
     p.add_argument("--pin-fov", type=float, default=90.0, help="핀홀 수평화각(도)")
     p.add_argument("--cyl-fov", type=float, default=160.0, help="원통 수평화각(도)")
     a = p.parse_args()
 
     rig = load_rig(a.calib, a.orientation)
     frames = parse_frames(a.frames, list_frames(a.images))
-    out = Path(a.out)
+    out = resolve_out(a)
     out.mkdir(parents=True, exist_ok=True)
     if not frames:
         print("선택된 프레임 없음"); return

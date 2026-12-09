@@ -155,6 +155,24 @@ python3 calibration/cam_lidar/accumulate_cloud.py <field_bag> -o fcloud.npy \
 
 ---
 
+## 6.5 로봇(Vision60) 3대 구성 참고
+
+도구(`accumulate_cloud`·`pick_correspondences`·`solve_extrinsic`·`overlay_verify`)는 카메라 대수와
+무관하게 `calib.yaml`·`orientation.json`에 있는 카메라만 쓴다. 3대면 오버레이도 3장이다.
+
+- **촬영**: 다리형 로봇은 서 있으면 미세하게 흔들려 3초 누적이 번진다. **앉히거나 전원을 내린
+  상태**로 정지 촬영한다. 로봇 토픽은 필요 없으니 `record_all.launch.py`를 쓴다.
+- **초기값**: LiDAR(x 전방·y 좌·z 위)가 front 카메라(x 우·y 아래·z 전방)와 같은 방향을 보면
+  회전은 `--init-rpy 90 -90 0` 이다(카트 리그 실측도 이 근처). 둘 다 바닥 쪽으로 **같은 각도**로
+  기울었다면 상대 회전은 그대로다. 위치는 front 카메라 기준 LiDAR 원점이고 y 가 아래 방향이라,
+  LiDAR가 카메라보다 h 만큼 위·d 만큼 앞이면 `--init-xyz 0 -h d` 이다.
+- **화면 없는 Orin**: 대응점 클릭만 화면이 필요하다. `pick_correspondences.py`는 단독 파일
+  (cv2·numpy·open3d만)이라 `cloud.npy`+이미지와 함께 노트북에 복사해 클릭하고 `corrs.json`만
+  되돌려 보내면 된다. `accumulate_cloud.py`는 rosbag2_py 가 필요해 conda 를 끈 시스템 python 으로
+  실행한다.
+
+---
+
 ## 7. 결과 판정 / 문제해결
 
 | 증상 | 원인 | 대응 |

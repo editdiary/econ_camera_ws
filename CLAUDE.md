@@ -65,6 +65,11 @@
 - **캘리브레이션**(어안 4대 intrinsic + 카메라 간 extrinsic): Kalibr(arm64 Docker)로 실기 관통 검증 완료.
   도구 = `calibration/`(빌드·실행 스크립트, `aprilgrid.yaml`) + `kalibr_bridge`(세트→Kalibr 데이터셋)
   + `calib_convert`(camchain→`calib.yaml`). 절차·판정 기준·문제해결은 `docs/CALIBRATION.md`.
+  **3대(로봇: front/right/left)·4대(카트) 모두 지원** — 대수는 `orientation.json` 항목 수로 결정,
+  3대는 Kalibr 체인 left-front-right 후 `calib_convert`가 front 기준으로 재기준화.
+  verify 도구는 `--calib`·`--orientation` 필수(옛 카트 캘리브 기본값 제거).
+  **오프라인 도구용 conda 환경 `calib`**(Miniconda, py3.10, open3d 0.18·numpy<2): ROS 명령은 conda 끄고
+  시스템 python 으로, open3d/verify/solve 류만 `conda activate calib`(활성화 시 PYTHONPATH 비움).
   `calib.yaml` **시각 검증**(언디스토션·360° 파노라마·카메라 간 겹침, 검출 불필요·호스트 파이썬)은
   `calibration/verify/`(`docs/CALIBRATION.md §6.5`). calib 이미지·직접 수집 이미지 모두 적용.
 - **Cam-LiDAR extrinsic**(`T_front_lidar`, 라이다→front): 도구 구현 완료(`calibration/cam_lidar/`,
@@ -102,7 +107,7 @@
   `gather_annotations.py`, 단일 `label.png`(0/1/2)·기본 80×80. LiDAR 라벨은 §B 가 대체했으므로
   **새 데이터 생성에 쓰지 않는다** — `data/bev/dataset/` 의 기존 산출물 해석용으로만 남긴다.
   `docs/BEV_AUTOLABEL.md 부록 A`.
-- 순수 로직 테스트 55개 통과(`cd src/econ_camera_ros && source /opt/ros/humble/setup.bash && python3 -m pytest test/ --ignore=test/test_ipm_video_tool.py`;
+- 순수 로직 테스트 63개 통과(`cd src/econ_camera_ros && source /opt/ros/humble/setup.bash && python3 -m pytest test/ --ignore=test/test_ipm_video_tool.py`;
   `test_ipm_video_tool.py`는 ws 루트에서 `python3 -m pytest src/econ_camera_ros/test/test_ipm_video_tool.py`).
 - **폴더**: 수집 bag·추출 이미지·캘리브/LIO 산출물 등 모든 데이터·산출물은 `data/`(gitignore)
   한 곳으로 모은다. 하위 구조:

@@ -79,5 +79,38 @@ def test_camchain_to_calib_labels_by_rostopic_not_position():
     topic_to_dir = {"/cam1/image_raw": "right", "/cam2/image_raw": "front"}
     out = cvt.camchain_to_calib(camchain, "ds", None, topic_to_dir)
     assert set(out["cameras"]) == {"right", "front"}
-    assert "T_right_right" in out["extrinsics"]   # 기준 = cams[0]=cam0=right
-    assert "T_front_right" in out["extrinsics"]
+    assert out["cameras"]["right"]["intrinsics"] == [0.1, 0.6, 700, 700, 640, 360]
+    # 기준은 Kalibr 순서와 무관하게 front 로 재기준화된다.
+    assert set(out["extrinsics"]) == {"T_right_front", "T_front_front"}
+
+
+def _close(A, B, tol=1e-9):
+    return all(abs(A[i][j] - B[i][j]) < tol for i in range(4) for j in range(4))
+
+
+def test_camchain_to_calib_three_cam_chain_rereferenced_to_front():
+    # 로봇 3대 체인: Kalibr 순서 left(cam0) - front(cam1) - right(cam2).
+    # front→left: z축 +90° 회전 + x 0.1, right←front: z축 -90° 회전 + x 0.2.
+    I = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+    T_front_left = [[0, -1, 0, 0.1], [1, 0, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+    T_right_front = [[0, 1, 0, 0.2], [-1, 0, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+    camchain = {
+        "cam0": _cam("ds", [0.1, 0.6, 700, 700, 640, 360], "/cam2/image_raw"),
+        "cam1": _cam("ds", [0.1, 0.6, 701, 701, 641, 361], "/cam0/image_raw", T_front_left),
+        "cam2": _cam("ds", [0.1, 0.6, 702, 702, 642, 362], "/cam1/image_raw", T_right_front),
+    }
+    topic_to_dir = {"/cam0/image_raw": "front", "/cam1/image_raw": "right", "/cam2/image_raw": "left"}
+    out = cvt.camchain_to_calib(camchain, "ds", None, topic_to_dir)
+    ex = out["extrinsics"]
+    assert set(ex) == {"T_left_front", "T_front_front", "T_right_front"}
+    assert _close(ex["T_front_front"], I)
+    assert _close(ex["T_right_front"], T_right_front)
+    # T_left_front = inv(T_front_left)
+    assert _close(cvt._mat_mul(ex["T_left_front"], T_front_left), I)
+    assert out["cameras"]["front"]["intrinsics"] == [0.1, 0.6, 701, 701, 641, 361]
+
+
+def test_rigid_inv_roundtrip():
+    T = [[0, -1, 0, 0.3], [1, 0, 0, -0.2], [0, 0, 1, 0.5], [0, 0, 0, 1]]
+    I = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+    assert _close(cvt._mat_mul(T, cvt._rigid_inv(T)), I)

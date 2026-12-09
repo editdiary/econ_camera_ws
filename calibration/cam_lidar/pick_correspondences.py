@@ -52,7 +52,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cloud", required=True)
     ap.add_argument("--image", required=True)
-    ap.add_argument("--cam", required=True, help="front/right/rear/left")
+    ap.add_argument("--cam", required=True, help="orientation.json 의 방향명(front/right/left[/rear])")
     ap.add_argument("--out", required=True)
     ap.add_argument("--append", action="store_true", help="기존 out에 이어붙임")
     args = ap.parse_args()

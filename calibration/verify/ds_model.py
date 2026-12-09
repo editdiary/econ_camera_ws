@@ -94,11 +94,11 @@ class DoubleSphereCamera:
 
 @dataclass
 class CameraRig:
-    """calib.yaml + orientation.json 를 묶은 4-카메라 리그."""
+    """calib.yaml + orientation.json 를 묶은 카메라 리그(3·4대)."""
 
     cams_by_name: dict          # name -> DoubleSphereCamera
     T_cam_front: dict           # name -> 4x4 (front 프레임 점 -> cam 프레임)
-    idx_to_name: dict           # 0..3 -> name  (cam{idx}.jpg 매핑)
+    idx_to_name: dict           # N -> name  (cam{idx}.jpg 매핑)
 
     def cam_for_index(self, idx: int) -> DoubleSphereCamera:
         return self.cams_by_name[self.idx_to_name[idx]]

@@ -28,3 +28,10 @@ def test_parse_set_stamps_reads_first_stamp_column():
         "1,100.033000000,100.033100000,100.033200000,100.033050000,0.200\n"
     )
     assert kb.parse_set_stamps(csv_text) == [100.0, 100.033]
+
+
+def test_parse_set_devs_reads_camera_numbers_from_header():
+    four = "idx,stamp0,stamp1,stamp2,stamp3,spread_ms\n0,1,1,1,1,0\n"
+    three = "idx,stamp0,stamp1,stamp2,spread_ms\n0,1,1,1,0\n"
+    assert kb.parse_set_devs(four) == [0, 1, 2, 3]
+    assert kb.parse_set_devs(three) == [0, 1, 2]

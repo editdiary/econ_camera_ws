@@ -43,6 +43,7 @@ ok "bev_grid"
 
 R "4. calib 시각 검증 (verify_undistort)"
 ./docker/run.sh python3 calibration/verify/verify_undistort.py \
+    --calib data/calib_260723/calib.yaml --orientation data/calib_260723/orientation.json \
     --images data/calib_260723/extracted --frames "800" --out "$OUT/verify_undistort"
 ok "verify_undistort"
 

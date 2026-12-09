@@ -1,10 +1,11 @@
 """bag_extract 산출물(frame_NNNNNN/cam{d}.jpg + sets.csv) → Kalibr 데이터셋 폴더.
 
 Kalibr(kalibr_bagcreater)는 cam{d}/<timestamp_ns>.png 폴더 구조를 ROS1 bag으로 변환한다.
-한 동기 세트의 4대는 같은 anchor stamp(ns)를 파일명으로 공유하므로 카메라 간 연관이 자명하다.
+한 동기 세트의 카메라들(3대 또는 4대, sets.csv 헤더에서 자동 인식)은 같은 anchor stamp(ns)를
+파일명으로 공유하므로 카메라 간 연관이 자명하다.
 캘리브 안정화를 위해 30fps 세트를 ~4Hz로 다운샘플한다.
 
-순수 로직(select_by_rate/stamp_to_ns/parse_set_stamps)은 cv2 없이 테스트 가능하고,
+순수 로직(select_by_rate/stamp_to_ns/parse_set_stamps/parse_set_devs)은 cv2 없이 테스트 가능하고,
 디코드/복사(build_dataset)는 cv2를 지연 임포트한다.
 
 실행:
@@ -45,12 +46,24 @@ def parse_set_stamps(csv_text):
     return out
 
 
-def build_dataset(extracted_dir, out_dir, target_hz=4.0, devs=(0, 1, 2, 3)):
-    """extracted_dir → out_dir/cam{d}/<ns>.png. 유지 세트 수 반환(cv2 지연 임포트)."""
+def parse_set_devs(csv_text):
+    """sets.csv 헤더(idx,stamp0,stamp1,...,spread_ms)에서 카메라 번호 목록."""
+    header = csv_text.splitlines()[0].split(",")
+    return [int(c[len("stamp"):]) for c in header if c.startswith("stamp")]
+
+
+def build_dataset(extracted_dir, out_dir, target_hz=4.0, devs=None):
+    """extracted_dir → out_dir/cam{d}/<ns>.png. (유지 세트 수, devs) 반환(cv2 지연 임포트).
+
+    devs 생략 시 sets.csv 헤더의 카메라 번호를 그대로 쓴다.
+    """
     import cv2
 
     with open(os.path.join(extracted_dir, "sets.csv")) as f:
-        stamps = parse_set_stamps(f.read())
+        csv_text = f.read()
+    stamps = parse_set_stamps(csv_text)
+    if devs is None:
+        devs = parse_set_devs(csv_text)
     kept = select_by_rate(stamps, target_hz)
     for d in devs:
         os.makedirs(os.path.join(out_dir, f"cam{d}"), exist_ok=True)
@@ -63,7 +76,7 @@ def build_dataset(extracted_dir, out_dir, target_hz=4.0, devs=(0, 1, 2, 3)):
             if img is None:
                 raise FileNotFoundError(src)
             cv2.imwrite(dst, img)
-    return len(kept)
+    return len(kept), list(devs)
 
 
 def main():
@@ -72,8 +85,9 @@ def main():
     p.add_argument("-o", "--out", default="dataset", help="Kalibr 데이터셋 출력(기본 dataset)")
     p.add_argument("--rate", type=float, default=4.0, help="다운샘플 목표 Hz(기본 4.0)")
     a = p.parse_args()
-    n = build_dataset(a.extracted, a.out, target_hz=a.rate)
-    print(f"유지 세트 {n}개 → {a.out}/cam{{0..3}}/<ns>.png")
+    n, devs = build_dataset(a.extracted, a.out, target_hz=a.rate)
+    cams = ",".join(f"cam{d}" for d in devs)
+    print(f"유지 세트 {n}개 × {len(devs)}대({cams}) → {a.out}/camN/<ns>.png")
 
 
 if __name__ == "__main__":

@@ -35,6 +35,45 @@ ros2 run econ_camera_ros calib_convert calib-camchain-ds.yaml \
 
 ---
 
+## 로봇(Vision60) 3대 구성 — front/right/left
+
+2026-12부터 카메라는 Vision60 로봇에 **3대(front/right/left)**로 장착한다. 도구는 3대·4대를
+모두 지원하며, 대수는 `orientation.json`의 항목 수로 자동 결정된다.
+
+| 항목 | 4대(카트 리그, 2026-07) | 3대(로봇) |
+|---|---|---|
+| `orientation.json` | `cam0~3` = front/right/rear/left | 예: `{"cam0":"front","cam1":"right","cam2":"left"}` |
+| Kalibr 토픽 순서 | 링 front→right→rear→left | **체인 left→front→right** (front 를 가운데, left-right 는 안 겹침) |
+| `calib.yaml` 기준 | front | front (`calib_convert` 가 Kalibr cam0=left 를 front 기준으로 **재기준화**) |
+| verify 겹침 쌍 | 링 4쌍 | front-left, front-right 2쌍. 파노라마 뒤쪽은 비어 있는 게 정상 |
+
+- **촬영**: front-left, front-right 경계에서 두 카메라가 **동시에** 보드를 보는 구간이 반드시
+  있어야 한다. 로봇 몸체가 아래쪽 겹침을 가리므로 보드를 약간 높게 든다.
+- `--rms` 는 3개만: `--rms front=.. right=.. left=..`
+- Kalibr 결과(`calib-results-cam-*.txt`)의 `cam0/1/2` 는 **left/front/right** 순서다(실행 끝의
+  매핑 표 참고).
+- verify 도구는 `--calib`·`--orientation` 이 **필수**다(옛 카트 캘리브가 조용히 쓰이는 것 방지).
+  `--out` 을 생략하면 `<calib.yaml 폴더>/verify/<종류>/` 에 저장된다.
+- 산출물은 새 폴더(예: `data/calib_robot_<YYMMDD>/`)에 모은다. 카트 캘리브(`data/calib_260723/`)와
+  섞지 않는다.
+
+```bash
+D=data/calib_robot_YYMMDD && mkdir -p $D && cd $D
+# (conda deactivate 상태) 촬영 → 추출 → 데이터셋
+ros2 launch econ_camera_ros record.launch.py output:=$PWD/rosbag_camcam
+ros2 run econ_camera_ros bag_extract rosbag_camcam -o extracted
+ros2 run econ_camera_ros kalibr_bridge extracted -o dataset --rate 4.0   # 3대 자동 인식
+cp ../../calibration/aprilgrid.yaml .
+echo '{"cam0":"front","cam1":"right","cam2":"left"}' > orientation.json  # 커버 테스트로 확인한 값
+bash ../../calibration/run_kalibr.sh "$(pwd)"
+ros2 run econ_camera_ros calib_convert calib-camchain-ds.yaml --model ds -o calib.yaml \
+  --orientation orientation.json --rms front=.. right=.. left=..
+# (conda activate calib) 시각 검증
+python ../../calibration/verify/verify_extrinsics.py --calib calib.yaml --orientation orientation.json --images extracted
+```
+
+---
+
 ## 0. 사전 준비 (최초 1회)
 
 ### 0.1 Kalibr arm64 Docker 이미지
