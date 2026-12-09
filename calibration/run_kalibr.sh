@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# dataset/ + aprilgrid.yaml 을 컨테이너에 마운트해 bag 생성 후 ds/eucm 2회 실행.
-# 사용: bash calibration/run_kalibr.sh <DATA_DIR>   (docker 그룹 밖이면 sudo)
+# dataset/ + aprilgrid.yaml 을 컨테이너에 마운트해 bag 생성 후 카메라 모델별 캘리브 실행.
+# 사용: bash calibration/run_kalibr.sh <DATA_DIR> [ds|eucm|all]   (docker 그룹 밖이면 sudo)
+#   모델 기본 ds(Double Sphere, 하류 도구가 쓰는 모델). all = ds + eucm 비교.
 #   DATA_DIR 안에 dataset/(camN/<ns>.png, 3대 또는 4대) 와 aprilgrid.yaml 이 있어야 함.
 # 주의:
 #   - docker 그룹 밖 계정이면 sudo 필요(docker 그룹이면 불필요).
@@ -11,7 +12,14 @@
 #     (어안 초점거리 자동 초기화 실패 대비)은 -e 로 직접 전달.
 set -euo pipefail
 
-DATA_DIR="$(realpath "${1:?usage: run_kalibr.sh <DATA_DIR>}")"
+DATA_DIR="$(realpath "${1:?usage: run_kalibr.sh <DATA_DIR> [ds|eucm|all]}")"
+case "${2:-ds}" in
+  ds)   KMODELS="ds-none" ;;
+  eucm) KMODELS="eucm-none" ;;
+  all)  KMODELS="ds-none eucm-none" ;;
+  *)    echo "ERROR: 모델은 ds|eucm|all (받음: $2)"; exit 1 ;;
+esac
+echo "캘리브 모델: $KMODELS"
 WS="/catkin_ws"   # 컨테이너 내 catkin workspace (빌드 로그로 확인됨)
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 LAYOUT="$SCRIPT_DIR/../src/econ_camera_ros/econ_camera_ros/cam_layout.py"
@@ -44,7 +52,7 @@ docker run --rm --network=host -e KALIBR_MANUAL_FOCAL_LENGTH_INIT=1 \
 
   # Kalibr 모델명은 ds-none / eucm-none (도움말의 유효 목록). LABEL 은 파일 접미사용 축약.
   OK_MODELS=\"\"; FAIL_MODELS=\"\"
-  for M in ds-none eucm-none; do
+  for M in $KMODELS; do
     LABEL=\${M%-none}
     MODELS=\$(for i in \$(seq $N_CAMS); do printf '%s ' \$M; done)   # 카메라 수만큼 반복
     echo \"── [\$LABEL] 캘리브 시작 ──\"

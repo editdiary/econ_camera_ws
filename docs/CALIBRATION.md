@@ -24,10 +24,10 @@ ros2 run econ_camera_ros bag_extract <bag_dir> -o extracted
 ros2 run econ_camera_ros kalibr_bridge extracted -o dataset --rate 4.0
 cp calibration/aprilgrid.yaml .
 cp calibration/orientation.example.json orientation.json   # 커버 테스트로 확인한 방향으로 편집
-sudo bash calibration/run_kalibr.sh "$(pwd)"           # ds-none·eucm-none 둘 다
+bash calibration/run_kalibr.sh "$(pwd)"                # 기본 ds만 (all = ds+eucm 비교)
 
 # 5) 리포트 비교 → 6) calib.yaml
-cat calib-results-cam-ds.txt calib-results-cam-eucm.txt
+cat calib-results-cam-ds.txt
 ros2 run econ_camera_ros calib_convert calib-camchain-ds.yaml \
   --model ds -o calib.yaml --orientation orientation.json \
   --rms front=.. right=.. rear=.. left=..
@@ -186,7 +186,7 @@ cp calibration/orientation.example.json orientation.json   # dataset/ 옆에 두
 
 ---
 
-## 4. Kalibr 실행 (ds-none·eucm-none 둘 다 자동)
+## 4. Kalibr 실행 (기본 ds-none, 선택 eucm-none)
 
 `dataset/` 과 `aprilgrid.yaml` 이 있는 폴더를 인자로:
 
@@ -194,7 +194,8 @@ cp calibration/orientation.example.json orientation.json   # dataset/ 옆에 두
 sudo bash calibration/run_kalibr.sh "$(pwd)"      # 모델당 10~15분 (Jetson)
 ```
 
-내부: `kalibr_bagcreater`로 ROS1 bag 생성 → `ds-none`, `eucm-none` 각각
+두 번째 인자로 모델 선택: 생략/`ds` = DS만(기본, 하류 도구가 쓰는 모델), `eucm`, `all` = 둘 다 비교.
+내부: `kalibr_bagcreater`로 ROS1 bag 생성 → 선택한 모델(`ds-none`/`eucm-none`) 각각
 `kalibr_calibrate_cameras` 실행 → 모델별 접미사로 저장:
 ```
 calib-camchain-ds.yaml   calib-results-cam-ds.txt   calib-report-cam-ds.pdf
@@ -329,7 +330,7 @@ python3 calibration/verify/verify_undistort.py --images data/extracted/raws1 --o
 |---|---|---|
 | `build_kalibr_arm64.sh` | `calibration/` | Kalibr arm64 이미지 빌드(+vision 스택·cv2 선로딩) |
 | `Dockerfile.patch` | `calibration/` | 기존 이미지에 vision 스택·cv2 선로딩 얹는 패치 레이어 |
-| `run_kalibr.sh` | `calibration/` | bagcreater + ds-none/eucm-none 실행(실기 함정 자동 처리) |
+| `run_kalibr.sh` | `calibration/` | bagcreater + ds-none(기본)/eucm-none 실행(실기 함정 자동 처리) |
 | `run_detect_report.sh` | `calibration/` | Kalibr 검출기로 이미지별 코너 수 리포트(+`<N`코너 프레임 자동 제외) |
 | `kalibr_detect_report.py` | `calibration/` | 위 래퍼가 컨테이너 안에서 실행하는 검출·필터 본체 |
 | `aprilgrid.yaml` | `calibration/` | 타깃 설정(7×5/0.04/0.25) |
@@ -369,7 +370,7 @@ python3 calibration/verify/verify_undistort.py --images data/extracted/raws1 --o
 [촬영]  record.launch.py → rosbag2_<ts>/ (카메라 4토픽)
    │  bag_extract → extracted/frame_*/cam{0..3}.jpg + sets.csv
    │  kalibr_bridge(4Hz) → dataset/cam{0..3}/<ns>.png
-[Kalibr] run_kalibr.sh(Docker,arm64) → bagcreater → ds-none/eucm-none 캘리브
+[Kalibr] run_kalibr.sh(Docker,arm64) → bagcreater → ds-none(기본)/eucm-none 캘리브
    │  → camchain·results·report(모델별)
 [판정]  results.txt 재투영 std + report 커버리지/잔차 → 모델 채택 or 재촬영
    │  calib_convert → calib.yaml (intrinsic + extrinsic + reproj_rms)
