@@ -320,6 +320,10 @@ python3 calibration/verify/verify_undistort.py --images data/extracted/raws1 --o
 - **판정**: 핀홀에서 격자·창틀·기둥이 곧은 직선, 원통에서 수직선이 수직, 파노라마/겹침에서
   **먼 구조물**이 이음새를 넘어 매끄럽게 이어지면 양호.
 - ⚠️ 파노라마/겹침은 회전-전용 근사라 **가까운 물체의 이음새 어긋남·유령현상은 정상**(시차).
+  어긋남 ≈ atan(카메라 간격 / 물체 거리). 카트 리그(간격 ~7cm)는 3m 에서 ~1°라 판정에 쓸 수 있지만,
+  **로봇 리그(front↔좌우 50cm)는 3m 에서 ~9°·1m 에서 ~27°** 라 extrinsic 이 정확해도 실내에선 겹쳐 보이지
+  않는다 → 로봇 리그는 이 두 도구로 extrinsic 을 판정하지 말고 Kalibr 재투영 오차 +
+  Cam-LiDAR `--per-camera` 교차검증(`CAM_LIDAR_CALIBRATION.md §6.5`)으로 판정한다.
 - 정량 재투영 오차는 여전히 Kalibr 리포트(§5.2)가 권위 소스(AprilGrid 는 호스트에서 검출 불가, §7).
 
 ---

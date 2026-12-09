@@ -166,6 +166,12 @@ python3 calibration/cam_lidar/accumulate_cloud.py <field_bag> -o fcloud.npy \
   회전은 `--init-rpy 90 -90 0` 이다(카트 리그 실측도 이 근처). 둘 다 바닥 쪽으로 **같은 각도**로
   기울었다면 상대 회전은 그대로다. 위치는 front 카메라 기준 LiDAR 원점이고 y 가 아래 방향이라,
   LiDAR가 카메라보다 h 만큼 위·d 만큼 앞이면 `--init-xyz 0 -h d` 이다.
+- **카메라 간 extrinsic 교차검증**: `solve_extrinsic.py ... --per-camera`. 기본 풀이는 Kalibr
+  카메라 간 extrinsic 을 고정하고 `T_front_lidar` 하나를 푸므로 카메라 간 오차가 3대에 나눠
+  흡수된다(카메라별 RMS 는 항상 출력). `--per-camera` 는 카메라마다 `T_cam_lidar` 를 **독립으로**
+  풀어 LiDAR 경유 `T_cam_front`·카메라 중심거리를 Kalibr 값과 비교한다(기록 안 함). 합성 실험
+  (클릭 잡음 0.7px, 카메라당 12점)에서 이 방법 자체의 흔들림이 ~1cm·0.2° 이므로, 그보다 큰
+  차이만 의미가 있다. 카메라당 대응점 10개 이상, 가까운/먼 점을 섞는다.
 - **화면 없는 Orin**: 대응점 클릭만 화면이 필요하다. `pick_correspondences.py`는 단독 파일
   (cv2·numpy·open3d만)이라 `cloud.npy`+이미지와 함께 노트북에 복사해 클릭하고 `corrs.json`만
   되돌려 보내면 된다. `accumulate_cloud.py`는 rosbag2_py 가 필요해 conda 를 끈 시스템 python 으로

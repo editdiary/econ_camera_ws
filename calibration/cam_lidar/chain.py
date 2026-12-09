@@ -81,3 +81,49 @@ def solve(corrs, rig, init_T, huber=2.0):
     per = np.hypot(r[:, 0], r[:, 1])
     rms = float(np.sqrt(np.mean(per ** 2)))
     return T, rms, per
+
+
+def per_camera_rms(corrs, per):
+    """대응점별 오차(per, px) → {cam: (rms_px, n)}."""
+    out = {}
+    for name in sorted({c["cam"] for c in corrs}):
+        e = np.array([per[i] for i, c in enumerate(corrs) if c["cam"] == name])
+        out[name] = (float(np.sqrt(np.mean(e ** 2))), len(e))
+    return out
+
+
+class _SingleCamRig:
+    """카메라 1대를 자기 기준(T_cam_front=I)으로 보는 residuals 용 최소 리그."""
+
+    def __init__(self, cams_by_name, name):
+        self.cams_by_name = cams_by_name
+        self.T_cam_front = {name: np.eye(4)}
+
+
+def solve_per_camera(corrs, rig, init_T_front_lidar, huber=2.0, min_corrs=6):
+    """카메라마다 T_cam_lidar 를 독립으로 푼다(카메라 간 extrinsic 미사용).
+
+    초기값만 rig.T_cam_front · init_T_front_lidar 를 쓰고, 최적화는 그 카메라 대응점만으로 한다.
+    반환 {cam: (T_cam_lidar(4,4), rms_px, n)}. 대응점 min_corrs 미만 카메라는 제외.
+    """
+    out = {}
+    for name in sorted({c["cam"] for c in corrs}):
+        sub = [c for c in corrs if c["cam"] == name]
+        if len(sub) < min_corrs:
+            continue
+        T0 = rig.T_cam_front[name] @ init_T_front_lidar
+        T, rms, _ = solve(sub, _SingleCamRig(rig.cams_by_name, name), T0, huber=huber)
+        out[name] = (T, rms, len(sub))
+    return out
+
+
+def extrinsic_diff(T_a, T_b):
+    """두 4x4 의 차이 → (회전 차 deg, 이동 차 m)."""
+    dR = T_a[:3, :3] @ T_b[:3, :3].T
+    deg = float(np.degrees(np.linalg.norm(Rotation.from_matrix(dR).as_rotvec())))
+    return deg, float(np.linalg.norm(T_a[:3, 3] - T_b[:3, 3]))
+
+
+def camera_center(T_cam_front):
+    """T_cam_front → front 프레임에서 그 카메라 광학 중심."""
+    return -T_cam_front[:3, :3].T @ T_cam_front[:3, 3]

@@ -248,3 +248,34 @@ def test_accumulate_motion_compensates():
     # 기준=t0 라이다 프레임 → 둘 다 (0,0,0) 근처로 정렬돼야
     assert out.shape[0] == 2
     assert np.allclose(out[:, :3], 0.0, atol=1e-9)
+
+
+def test_per_camera_rms_groups_by_camera():
+    from chain import per_camera_rms
+    corrs = [{"cam": "front"}, {"cam": "right"}, {"cam": "front"}]
+    per = np.array([3.0, 1.0, 4.0])
+    out = per_camera_rms(corrs, per)
+    assert out["right"] == (1.0, 1)
+    assert np.isclose(out["front"][0], np.sqrt((9 + 16) / 2)) and out["front"][1] == 2
+
+
+def test_solve_per_camera_detects_wrong_cam_cam_extrinsic():
+    """Kalibr cam-cam 이 틀린 리그를 줘도 카메라별 독립 풀이는 진값을 찾고, 차이로 오차가 드러난다."""
+    from chain import extrinsic_diff, solve_per_camera
+    rig = _toy_rig()
+    T_true = se3_from_rpy_xyz(-90, 0, 0, 0.05, -0.03, 0.10)
+    corrs = _make_corrs(rig, T_true, n_per_cam=12)
+    # 틀린 cam-cam: right 를 2도·4cm 어긋나게
+    bad = CameraRig(rig.cams_by_name,
+                    {"front": np.eye(4),
+                     "right": se3_from_rpy_xyz(0, 2, 0, 0.04, 0, 0) @ rig.T_cam_front["right"]},
+                    rig.idx_to_name)
+    init = se3_from_rpy_xyz(8, -5, 5, 0.02, 0.02, -0.02) @ T_true
+    sol = solve_per_camera(corrs, bad, init)
+    T_fl, rms_f, _ = sol["front"]
+    T_rl, rms_r, _ = sol["right"]
+    assert rms_f < 1e-3 and rms_r < 1e-3
+    T_rf = T_rl @ se3_inv(T_fl)
+    assert np.allclose(T_rf, rig.T_cam_front["right"], atol=1e-4)      # 진값 복원
+    deg, m = extrinsic_diff(T_rf, bad.T_cam_front["right"])
+    assert abs(deg - 2.0) < 0.05 and abs(m - 0.04) < 1e-3              # 주입한 오차 검출
