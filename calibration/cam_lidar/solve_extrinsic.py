@@ -2,7 +2,8 @@
 """대응점(correspondences.json) → T_front_lidar → calib.yaml 기록.
 
 correspondences.json = [{"cam":"front","uv":[u,v],"xyz":[x,y,z]}, ...]
-초기값: --init-rpy/--init-xyz(대략 장착, deg·m) 또는 calib.yaml 의 기존 T_front_lidar.
+초기값: --init-rpy/--init-xyz(대략 장착, deg·m), calib.yaml 의 기존 T_front_lidar, 또는 둘 다
+없거나 --init-auto 면 대응점 PnP 자동 추정.
 
 사용:
   python3 solve_extrinsic.py correspondences.json \
@@ -20,7 +21,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "verify"
 from ds_model import load_rig  # noqa: E402
 
 from calib_io import load_T_front_lidar, write_extrinsic  # noqa: E402
-from chain import (camera_center, extrinsic_diff, per_camera_rms, residuals,  # noqa: E402
+from chain import (camera_center, extrinsic_diff, init_from_corrs, per_camera_rms,  # noqa: E402
+                   residuals,
                    se3_from_rpy_xyz, se3_inv, se3_to_rvec_tvec, solve, solve_per_camera)
 
 
@@ -31,6 +33,8 @@ def main():
     ap.add_argument("--orientation", required=True)
     ap.add_argument("--init-rpy", type=float, nargs=3, metavar=("R", "P", "Y"))
     ap.add_argument("--init-xyz", type=float, nargs=3, metavar=("X", "Y", "Z"), default=[0, 0, 0])
+    ap.add_argument("--init-auto", action="store_true",
+                    help="초기값을 대응점 PnP 로 자동 추정(--init-rpy·기존 T 무시). 둘 다 없을 때도 자동")
     ap.add_argument("--holdout", type=int, default=0, help="검증용으로 제외할 대응점 수")
     ap.add_argument("--huber", type=float, default=2.0)
     ap.add_argument("--stage", type=int, default=1)
@@ -44,11 +48,19 @@ def main():
 
     if args.init_rpy is not None:
         init_T = se3_from_rpy_xyz(*args.init_rpy, *args.init_xyz)
+    elif args.init_auto:
+        init_T = None
     else:
         init_T = load_T_front_lidar(args.calib)
-        if init_T is None:
-            print("[에러] --init-rpy 또는 calib.yaml 의 기존 T_front_lidar 필요", file=sys.stderr)
+    if init_T is None:
+        # 장착 방향을 몰라도 되게: 대응점으로 카메라별 PnP → 가장 잘 맞는 후보를 초기값으로.
+        got = init_from_corrs(corrs, rig)
+        if got is None:
+            print("[에러] 자동 초기값 실패(한 카메라에 광축 ±75° 안 대응점 6개 이상 필요). "
+                  "--init-rpy/--init-xyz 를 주거나 대응점을 늘린다", file=sys.stderr)
             sys.exit(1)
+        init_T, init_rms, src = got
+        print(f"자동 초기값: {src} 카메라 PnP 기반 (초기 RMS {init_rms:.1f} px)")
 
     hold = corrs[len(corrs) - args.holdout:] if args.holdout else []
     train = corrs[:len(corrs) - args.holdout] if args.holdout else corrs

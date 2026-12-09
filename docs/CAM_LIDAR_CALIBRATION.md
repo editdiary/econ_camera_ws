@@ -96,8 +96,7 @@ python3 calibration/cam_lidar/pick_correspondences.py \
 ```bash
 python3 calibration/cam_lidar/solve_extrinsic.py corrs.json \
   --calib data/calib_260723/calib.yaml --orientation data/calib_260723/orientation.json \
-  --init-rpy <대략 장착 roll pitch yaw(도)> --init-xyz <대략 장착 x y z(m)> \
-  --holdout 3 --stage 1
+  --holdout 3 --stage 1          # 초기값 자동(대응점 PnP). 손으로 주려면 --init-rpy R P Y --init-xyz X Y Z
 ```
 
 - `--init-rpy`/`--init-xyz`는 라이다가 front 카메라 프레임 기준으로 대략 어느 방향·위치에
@@ -162,10 +161,14 @@ python3 calibration/cam_lidar/accumulate_cloud.py <field_bag> -o fcloud.npy \
 
 - **촬영**: 다리형 로봇은 서 있으면 미세하게 흔들려 3초 누적이 번진다. **앉히거나 전원을 내린
   상태**로 정지 촬영한다. 로봇 토픽은 필요 없으니 `record_all.launch.py`를 쓴다.
-- **초기값**: LiDAR(x 전방·y 좌·z 위)가 front 카메라(x 우·y 아래·z 전방)와 같은 방향을 보면
-  회전은 `--init-rpy 90 -90 0` 이다(카트 리그 실측도 이 근처). 둘 다 바닥 쪽으로 **같은 각도**로
-  기울었다면 상대 회전은 그대로다. 위치는 front 카메라 기준 LiDAR 원점이고 y 가 아래 방향이라,
-  LiDAR가 카메라보다 h 만큼 위·d 만큼 앞이면 `--init-xyz 0 -h d` 이다.
+- **초기값은 자동(권장)**: `--init-rpy` 없이 실행하면(또는 `--init-auto`) 대응점으로 카메라별
+  SQPnP 를 풀어 가장 잘 맞는 후보를 초기값으로 쓴다(한 카메라에 대응점 6개 이상). 로봇 L2 는
+  장착 방향이 카메라와 달라(2026-12-09 실측: 돔 축이 수직에서 ~29° 기울고 yaw 도 어긋남)
+  `--init-rpy 90 -90 0` 같은 손 초기값이 30° 가까이 틀렸다.
+- **공통 시야가 좁다**: 로봇 L2 는 바닥 위 ~0.8m 에서 위·바깥을 보고(점의 ~57% 가 천장),
+  바닥은 **~2.5m 밖에서만** 보인다. 카메라는 47° 숙여 로봇 주변 바닥을 본다. 대응점은
+  **2.5~5m 거리의 벽 모서리·창틀·화이트보드·선반·키 큰 물체 윗모서리**에서 고른다. 로봇 1m 안
+  바닥 물체는 LiDAR 에 없다.
 - **카메라 간 extrinsic 교차검증**: `solve_extrinsic.py ... --per-camera`. 기본 풀이는 Kalibr
   카메라 간 extrinsic 을 고정하고 `T_front_lidar` 하나를 푸므로 카메라 간 오차가 3대에 나눠
   흡수된다(카메라별 RMS 는 항상 출력). `--per-camera` 는 카메라마다 `T_cam_lidar` 를 **독립으로**

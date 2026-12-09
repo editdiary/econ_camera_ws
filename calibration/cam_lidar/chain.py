@@ -127,3 +127,35 @@ def extrinsic_diff(T_a, T_b):
 def camera_center(T_cam_front):
     """T_cam_front → front 프레임에서 그 카메라 광학 중심."""
     return -T_cam_front[:3, :3].T @ T_cam_front[:3, 3]
+
+
+def init_from_corrs(corrs, rig, min_corrs=6):
+    """대응점만으로 T_front_lidar 초기값 추정(장착 방향을 몰라도 됨).
+
+    카메라마다 클릭 픽셀을 DS 역투영해 광선으로 바꾸고, 광축 ±75° 안쪽 광선을 정규화 좌표로 써서
+    SQPnP(cv2) 로 T_cam_lidar 를 구한 뒤 T_front_lidar = T_cam_front⁻¹ · T_cam_lidar 로 옮긴다.
+    카메라별 후보 중 전체 대응점 재투영 RMS 가 가장 작은 것을 반환 (T, rms, 출처카메라).
+    """
+    import cv2
+
+    best = None
+    for name in sorted({c["cam"] for c in corrs}):
+        sub = [c for c in corrs if c["cam"] == name]
+        cam = rig.cams_by_name[name]
+        uv = np.array([c["uv"] for c in sub], float)
+        rays, ok = cam.unproject(uv[:, 0], uv[:, 1])
+        ok = ok & (rays[:, 2] > np.cos(np.radians(75)))
+        if ok.sum() < min_corrs:
+            continue
+        norm = rays[ok, :2] / rays[ok, 2:3]
+        obj = np.array([c["xyz"] for c in sub], float)[ok]
+        good, rvec, tvec = cv2.solvePnP(obj, norm, np.eye(3), None, flags=cv2.SOLVEPNP_SQPNP)
+        if not good:
+            continue
+        T_cl = se3(rvec.ravel(), tvec.ravel())
+        T_fl = se3_inv(rig.T_cam_front[name]) @ T_cl
+        r = residuals(np.concatenate(se3_to_rvec_tvec(T_fl)), corrs, rig).reshape(-1, 2)
+        rms = float(np.sqrt(np.mean((r ** 2).sum(1))))
+        if best is None or rms < best[1]:
+            best = (T_fl, rms, name)
+    return best

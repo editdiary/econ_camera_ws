@@ -279,3 +279,14 @@ def test_solve_per_camera_detects_wrong_cam_cam_extrinsic():
     assert np.allclose(T_rf, rig.T_cam_front["right"], atol=1e-4)      # 진값 복원
     deg, m = extrinsic_diff(T_rf, bad.T_cam_front["right"])
     assert abs(deg - 2.0) < 0.05 and abs(m - 0.04) < 1e-3              # 주입한 오차 검출
+
+
+def test_init_from_corrs_recovers_pose_without_guess():
+    """장착 방향을 전혀 모르는 상태에서도 대응점 PnP 로 진값 근처 초기값을 찾는다."""
+    from chain import init_from_corrs
+    rig = _toy_rig()
+    T_true = se3_from_rpy_xyz(-120, 35, 170, 0.05, -0.15, 0.10)   # 임의의 큰 회전
+    corrs = _make_corrs(rig, T_true, n_per_cam=12)
+    T0, rms, src = init_from_corrs(corrs, rig)
+    assert rms < 1e-3
+    assert np.allclose(T0, T_true, atol=1e-5)
