@@ -5,6 +5,9 @@
 least_squares`, Huber loss)로 구해 `calib.yaml`에 기록하는 실전 절차. `docs/CALIBRATION.md`로
 구한 카메라 간 extrinsic(카메라↔카메라)에 라이다를 체인으로 붙이는 마지막 한 조각이다.
 
+> **로봇(Vision60, 3대) 구성은 [`CAM_LIDAR_BOARD.md`](CAM_LIDAR_BOARD.md)(판 + 평면 조건)를 쓴다.**
+> 이 문서의 수동 2D–3D 점 대응 방식은 로봇 L2 에서 RMS 23px 로 실패했다(성긴 점군·좁은 공통 시야).
+
 - 설계 근거: [`superpowers/specs/2026-07-23-cam-lidar-extrinsic-calibration-design.md`](superpowers/specs/2026-07-23-cam-lidar-extrinsic-calibration-design.md)
 - 구현 계획: [`superpowers/plans/2026-07-23-cam-lidar-extrinsic-calibration.md`](superpowers/plans/2026-07-23-cam-lidar-extrinsic-calibration.md)
 - 도구 위치: `calibration/cam_lidar/`(`chain.py`·`cloud_io.py`·`calib_io.py` + 4개 CLI).

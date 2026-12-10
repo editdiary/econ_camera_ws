@@ -74,8 +74,10 @@
   `calibration/verify/`(`docs/CALIBRATION.md §6.5`). calib 이미지·직접 수집 이미지 모두 적용.
 - **Cam-LiDAR extrinsic**(`T_front_lidar`, 라이다→front): 도구 구현 완료(`calibration/cam_lidar/`,
   수동 2D-3D 대응점 클릭 + DS-PnP). 카메라 간 extrinsic 체인에 라이다를 한 단으로 붙인다.
-  절차·판정 기준은 `docs/CAM_LIDAR_CALIBRATION.md`. 순수 로직 테스트 통과, 실기(정지 촬영·
-  대응점 클릭·solve RMS·오버레이 검증)만 남음.
+  절차·판정 기준은 `docs/CAM_LIDAR_CALIBRATION.md`.
+  **로봇(3대)은 판(board)+평면 조건 방식**(`docs/CAM_LIDAR_BOARD.md`, `board.py`·`solve_board.py`·
+  `pick_board_free.py`): 2026-12-10 임시값 `data/calib_robot_261209/calib.yaml`(TEMPORARY, RMS 6.7px,
+  1σ 1.1°/3.8cm). 일정한 크기의 판 3장으로 재보정 예정. 점 대응·누적맵 클릭·dvlc(targetless)는 실패(§8).
 - **BEV auto-label**(3어안→BEV occupancy 학습 정답 자동생성), `calibration/bev_autolabel/`.
   **현행판 = 슬래브 라벨**(`docs/BEV_AUTOLABEL.md §B`). 구성: `slab_label.py`(순수 로직)+`slab_io.py`
   +`slab_render.py`+`generate_slab.py`(생성 CLI)+`slab_sheet.py`(검수 시트)+`gather_slab.py`(검수용 모음).

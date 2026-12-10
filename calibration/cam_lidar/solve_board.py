@@ -2,8 +2,10 @@
 
 폴더 구조(<dir>):
   boards.json            {"sizes": {"CAL": [w, h], "WHITE": [w, h], ...}}  (m, 이름 접두어로 매칭)
-  inventory.json         [{"scene", "cam", "board", "frame", ...}]  (오버레이 이미지 프레임)
-  board_corners.json     {"scene/cam/board": {"uv": [[u,v]|null]*4} | {"skip": true}}
+  inventory.json         [{"scene", "cam", "board", "frame", ...}]  (선택, 오버레이 이미지 프레임)
+  board_corners.json     {"scene/cam/board": {"uv": [[u,v]|null]*4} | {"skip": true}}   (구형 클릭 도구)
+  board_corners_free.json {"scene/cam": [{"board", "uv"}, ...]}   (pick_board_free.py)
+  frames*.json           {"scene": "frame_NNNNNN"}  (inventory.json 대신 오버레이 프레임 지정)
   <scene>_cloud.npy      정지 누적 점군(LiDAR 좌표, x y z i)
   <scene>_ext/<frame>/cam{N}.jpg
 
