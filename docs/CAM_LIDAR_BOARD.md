@@ -201,7 +201,7 @@ python ../../calibration/cam_lidar/solve_board.py board --calib calib.yaml --ori
 |---|---|---|
 | 정지 촬영 + 3D 점 직접 클릭(`pick_correspondences.py`) | 좌·뒤 0점, 공통 시야 부족 | 정지 L2 는 좌우를 거의 못 본다 |
 | 걸으며 녹화한 누적 맵(Point-LIO) + 3D 점 클릭 | RMS 23px, 위치 부호까지 틀림 | 맵 표면 두께 2~3cm, 모서리 점이 성기고 오차가 뒷면으로 쏠림 |
-| direct_visual_lidar_calibration (targetless, KB4 변환) | 3대 결과가 서로 3~5°, 9~12cm 불일치, 클릭 기준 오차 2배 | L2 반사강도에 실내 무늬가 거의 없음(NID ≈ 0.977). DS→KB4 변환 오차는 0.003px 로 원인 아님. 서버 Docker 실행법은 `data/calib_robot_261209/dvlc/README.txt` |
+| direct_visual_lidar_calibration (targetless, KB4 변환) | 3대 결과가 서로 3~5°, 9~12cm 불일치, 클릭 기준 오차 2배 | L2 반사강도에 실내 무늬가 거의 없음(NID ≈ 0.977). DS→KB4 변환 오차는 0.003px 로 원인 아님. (Docker `koide3/direct_visual_lidar_calibration:humble`, `preprocess_map` 형식 입력, `xvfb-run` 대신 Xvfb 직접 기동해야 멈추지 않음. 입력·결과는 삭제함) |
 | 판 외곽을 LiDAR 외곽과 같다고 두기 | 위치 5~10cm 흔들림 | 빔 번짐(+3~6cm)·부분 관측. 단측 조건으로 교체 |
 | AprilGrid(4cm 태그)를 판으로 사용 / 태그로 cam-cam 재검증 | 검출 실패 | 2~4m 에서 너무 작고 흐림 |
 
