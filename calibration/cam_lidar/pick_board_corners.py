@@ -5,7 +5,9 @@
   ① 좌상 → ② 우상 → ③ 우하 → ④ 좌하  (이미지에 보이는 대로, 시계 방향)
 순서로 클릭한다. 판 '바깥 테두리' 꼭짓점이다(무늬·인쇄 영역 아님).
 
-키:  좌클릭=점 찍기   z=마지막 점 취소   Enter/Space=저장 후 다음(4점일 때)
+가려진 꼭짓점은 추정해서 찍지 말고 x 로 '가려짐' 표시(그 차례를 건너뜀). 3개 이상 보이면 사용 가능.
+
+키:  좌클릭=점 찍기   x=이 꼭짓점 가려짐   z=마지막 점 취소   Enter/Space=저장 후 다음(4점일 때)
      s=이 판 건너뛰기(가려짐·잘림)   b=이전 판으로   q/Esc=저장 후 종료
 결과는 매 판마다 board_corners.json 에 저장된다. 다시 실행하면 이어서 한다.
 """
@@ -54,25 +56,31 @@ def main():
         key = f"{t['scene']}/{t['cam']}/{t['board']}"
         img = cv2.imread(t["image"])
         X0, Y0, s, view = crop_view(img, t["box"])
-        state.update(X0=X0, Y0=Y0, s=s, pts=list(map(tuple, out.get(key, {}).get("uv", []))))
+        state.update(X0=X0, Y0=Y0, s=s, pts=[None if p is None else tuple(p) for p in out.get(key, {}).get("uv", [])])
         while True:
             v = view.copy()
-            P = [(int((u - X0) * s), int((q - Y0) * s)) for u, q in state["pts"]]
-            if len(P) > 1:
-                cv2.polylines(v, [np.array(P)], len(P) == 4, (0, 255, 255), 1, cv2.LINE_AA)
+            P = [None if p is None else (int((p[0] - X0) * s), int((p[1] - Y0) * s)) for p in state["pts"]]
+            vis = [p for p in P if p is not None]
+            if len(vis) > 1:
+                cv2.polylines(v, [np.array(vis)], len(P) == 4 and len(vis) == 4, (0, 255, 255), 1, cv2.LINE_AA)
             for k, p in enumerate(P):
+                if p is None:
+                    cv2.putText(v, NAMES[k] + " hidden", (10, 60 + 28 * k), 0, 0.7, (0, 165, 255), 2)
+                    continue
                 cv2.drawMarker(v, p, (0, 0, 255), cv2.MARKER_CROSS, 22, 2)
                 cv2.putText(v, NAMES[k], (p[0] + 6, p[1] - 6), 0, 0.7, (0, 0, 255), 2)
-            nxt = NAMES[len(P)] if len(P) < 4 else "Enter=save"
-            hud = f"[{i + 1}/{len(tasks)}] {key}  ({t.get('size', '')})  next: {nxt}   z=undo s=skip b=back q=quit"
+            nxt = NAMES[len(P)] if len(P) < 4 else ("Enter=save" if len(vis) >= 3 else "need >=3 visible: z")
+            hud = f"[{i + 1}/{len(tasks)}] {key}  ({t.get('size', '')})  next: {nxt}   x=hidden z=undo s=skip b=back q=quit"
             cv2.rectangle(v, (0, 0), (v.shape[1], 30), (0, 0, 0), -1)
             cv2.putText(v, hud, (8, 21), 0, 0.6, (255, 255, 255), 1, cv2.LINE_AA)
             cv2.imshow(WIN, v)
             c = cv2.waitKey(30) & 0xFF
             if c == ord("z") and state["pts"]:
                 state["pts"].pop()
-            elif c in (13, 32) and len(state["pts"]) == 4:
-                out[key] = {"uv": [list(map(float, p)) for p in state["pts"]]}
+            elif c == ord("x") and len(state["pts"]) < 4:
+                state["pts"].append(None)
+            elif c in (13, 32) and len(state["pts"]) == 4 and sum(p is not None for p in state["pts"]) >= 3:
+                out[key] = {"uv": [None if p is None else list(map(float, p)) for p in state["pts"]]}
                 i += 1
                 break
             elif c == ord("s"):

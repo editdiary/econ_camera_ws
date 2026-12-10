@@ -8,6 +8,7 @@
 3D 점을 손으로 고르지 않으므로 LiDAR 희소성의 영향을 받지 않는다.
 
 클릭 순서: 이미지에서 보이는 대로 좌상 → 우상 → 우하 → 좌하(시계 방향).
+가려진 꼭짓점은 None(최소 3개 보여야 함) — 잔차·초기화에서 빠진다.
 판 치수 (가로, 세로) = (좌상-우상 변, 우상-우하 변). 판이 눕혀져 있어도 되게
 초기화 때 가로/세로 바꿈·뒤집힘 중 가장 잘 맞는 배치를 고른다.
 """
@@ -102,7 +103,9 @@ def ray_plane(origin, dirs, n, d):
 
 
 def _rigid2d(src, dst):
-    """2D 강체 정합(src→dst, 반사 없음): (θ, t, rms)."""
+    """2D 강체 정합(src→dst, 반사 없음): (θ, t, rms). dst 의 nan 행은 무시."""
+    m = ~np.isnan(dst).any(1)
+    src, dst = src[m], dst[m]
     ms, md = src.mean(0), dst.mean(0)
     H = (src - ms).T @ (dst - md)
     U, _, Vt = np.linalg.svd(H)
@@ -129,11 +132,17 @@ def init_board_pose(board, ab):
 
 
 # ---------------------------------------------------------------- 풀이
+def _uv(obs):
+    """클릭 4점(가려짐=None) → (4,2), 가려진 곳은 nan."""
+    return np.array([[np.nan, np.nan] if p is None else p for p in obs["uv"]], float)
+
+
 def observation_rays(obs, rig, T_front_lidar):
     """관측(클릭 4점) → LiDAR 좌표계의 카메라 중심과 광선 방향(4,3)."""
     cam = rig.cams_by_name[obs["cam"]]
-    uv = np.asarray(obs["uv"], float)
+    uv = _uv(obs)
     dirs, ok = cam.unproject(uv[:, 0], uv[:, 1])
+    ok = ok | np.isnan(uv[:, 0])
     if not ok.all():
         raise ValueError(f"{obs['scene']}/{obs['cam']}/{obs['board']}: 클릭점이 어안 유효영역 밖")
     T_lidar_cam = se3_inv(rig.T_cam_front[obs["cam"]] @ T_front_lidar)
@@ -150,7 +159,7 @@ def init_boards(obs_list, boards, rig, T_init):
         b = boards[key]
         c, D = observation_rays(o, rig, T_init)
         Q = ray_plane(c, D, b.n, b.d)
-        if np.isnan(Q).any():
+        if np.isnan(Q).any(1).sum() > np.isnan(_uv(o)).any(1).sum():
             raise ValueError(f"{key}: 초기값에서 광선이 판 평면과 안 만남(초기값·클릭 확인)")
         poses[key], fit[key] = init_board_pose(b, b.to_plane(Q))
     return poses, fit
@@ -200,8 +209,9 @@ def residuals(x, obs_list, boards, keys, rig, priors=None):
         b = boards[(o["scene"], o["board"])]
         Pc = transform(rig.T_cam_front[o["cam"]] @ T, b.corners(*poses[(o["scene"], o["board"])]))
         u, v, ok = rig.cams_by_name[o["cam"]].project(Pc)
-        r = np.stack([u, v], -1) - np.asarray(o["uv"], float)
+        r = np.stack([u, v], -1) - _uv(o)
         r[~ok] = 1e3
+        r = np.nan_to_num(r, nan=0.0)                          # 가려진 꼭짓점은 잔차 0
         out.append(r.ravel())
     return np.concatenate(out)
 
@@ -225,12 +235,14 @@ def solve(obs_list, boards, rig, T_init, f_scale=2.0, board_points=None):
                         loss="soft_l1", f_scale=f_scale, x_scale="jac")
     T, poses = _unpack(res.x, keys)
     r = residuals(res.x, obs_list, boards, keys, rig).reshape(-1, 4, 2)
-    per = np.sqrt((r ** 2).sum(-1).mean(-1))
-    rms = float(np.sqrt((r ** 2).sum(-1).mean()))
+    vis = np.array([[p is not None for p in o["uv"]] for o in obs_list])
+    e2 = (r ** 2).sum(-1)
+    per = np.sqrt((e2 * vis).sum(-1) / vis.sum(-1))
+    rms = float(np.sqrt(e2[vis].mean()))
     # 공분산(가우스-뉴턴 근사, 잔차 분산으로 스케일) → T 의 1σ
     J = res.jac
-    dof = max(J.shape[0] - J.shape[1], 1)
-    s2 = max(float((r ** 2).sum()) / dof, 0.25)        # 잔차가 지나치게 작을 때 과신 방지
+    dof = max(2 * int(vis.sum()) + 3 * len(priors) - J.shape[1], 1)
+    s2 = max(float(e2[vis].sum()) / dof, 0.25)        # 잔차가 지나치게 작을 때 과신 방지
     try:
         cov = np.linalg.inv(J.T @ J) * s2
         sig = np.sqrt(np.clip(np.diag(cov)[:6], 0, None))

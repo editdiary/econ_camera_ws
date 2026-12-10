@@ -122,3 +122,13 @@ def test_plane_only_is_weaker_than_with_lidar_outline():
     T_init = T_TRUE @ se3_from_rpy_xyz(2.0, -1.5, 2.5, 0.06, -0.04, 0.05)
     with_o = bd.solve(obs, boards, rig, T_init, board_points=bpts)
     assert with_o["sigma"][1] < 0.02
+
+
+def test_solve_with_hidden_corners():
+    rng = np.random.default_rng(5)
+    rig, obs, boards, _, bpts = _scene(rng)
+    obs[0]["uv"][2] = None                                     # 한 판의 우하 꼭짓점 가려짐
+    obs[3]["uv"][0] = None
+    out = bd.solve(obs, boards, rig, T_TRUE @ se3_from_rpy_xyz(2, -1, 1, 0.04, -0.03, 0.03), board_points=bpts)
+    deg, m = extrinsic_diff(out["T"], T_TRUE)
+    assert out["rms"] < 1.5 and deg < 0.4 and m < 0.02, (deg, m)
