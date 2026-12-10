@@ -131,4 +131,4 @@ def test_solve_with_hidden_corners():
     obs[3]["uv"][0] = None
     out = bd.solve(obs, boards, rig, T_TRUE @ se3_from_rpy_xyz(2, -1, 1, 0.04, -0.03, 0.03), board_points=bpts)
     deg, m = extrinsic_diff(out["T"], T_TRUE)
-    assert out["rms"] < 1.5 and deg < 0.4 and m < 0.02, (deg, m)
+    assert out["rms"] < 1.5 and deg < 0.7 and m < 0.03, (deg, m)

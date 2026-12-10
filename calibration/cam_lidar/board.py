@@ -191,9 +191,35 @@ def lidar_rect_pose(board, P_in, theta_hint):
     return np.array([center[0], center[1], th]), hi - lo
 
 
-# LiDAR 외곽으로 구한 판 자세의 신뢰도(잔차 1 = 클릭 1px 과 같은 무게)
-PRIOR_SIGMA_T = 0.015
-PRIOR_SIGMA_TH = np.radians(2.0)
+# LiDAR 판 점이 판 밖으로 나가면 벌점(단측). 판이 LiDAR 시야에 일부만 들어와도 쓸 수 있다.
+INSIDE_MARGIN = 0.01      # 가장자리 번짐 허용(m)
+INSIDE_SIGMA = 0.01       # 1cm 벗어남 = 잔차 1 (클릭 1px 과 같은 무게)
+
+
+def outline_points(P, max_pts=80):
+    """판 평면 점 → 외곽(볼록 껍질) 점(LiDAR 좌표). 고립점 영향을 줄이려 2% 안쪽 점 기준."""
+    import cv2
+    c = P.mean(0)
+    _, _, vt = np.linalg.svd(P - c, full_matrices=False)
+    ab = (P - c) @ vt[:2].T
+    r = np.linalg.norm(ab - np.median(ab, 0), axis=1)
+    keep = r <= np.percentile(r, 99)
+    hull = cv2.convexHull(ab[keep].astype(np.float32)).reshape(-1, 2)
+    idx = np.flatnonzero(keep)[[int(np.argmin(np.linalg.norm(ab[keep] - h, axis=1))) for h in hull]]
+    idx = np.unique(idx)
+    if len(idx) > max_pts:
+        idx = idx[np.linspace(0, len(idx) - 1, max_pts).astype(int)]
+    return P[idx]
+
+
+def inside_residual(board, pose, Q):
+    cx, cy, th = pose
+    ab = board.to_plane(Q) - [cx, cy]
+    c, s = np.cos(th), np.sin(th)
+    loc = ab @ np.array([[c, s], [-s, c]]).T                 # 판 축 좌표
+    half = np.abs(board.tmpl).max(0)
+    ex = np.maximum(np.abs(loc) - half - INSIDE_MARGIN, 0.0)
+    return (ex / INSIDE_SIGMA).ravel()
 
 
 def residuals(x, obs_list, boards, keys, rig, priors=None):
@@ -202,9 +228,7 @@ def residuals(x, obs_list, boards, keys, rig, priors=None):
     if priors:
         for k in keys:
             if k in priors:
-                d = poses[k] - priors[k]
-                d[2] = (d[2] + np.pi) % (2 * np.pi) - np.pi
-                out.append(d / [PRIOR_SIGMA_T, PRIOR_SIGMA_T, PRIOR_SIGMA_TH])
+                out.append(inside_residual(boards[k], poses[k], priors[k]))
     for o in obs_list:
         b = boards[(o["scene"], o["board"])]
         Pc = transform(rig.T_cam_front[o["cam"]] @ T, b.corners(*poses[(o["scene"], o["board"])]))
@@ -219,16 +243,13 @@ def residuals(x, obs_list, boards, keys, rig, priors=None):
 def solve(obs_list, boards, rig, T_init, f_scale=2.0, board_points=None):
     """반환 dict: T, rms, per_obs(px, 관측별 RMS), poses, sigma(회전 deg, 이동 m), result.
 
-    board_points: {key: 판 평면 점(N,3)} 를 주면 LiDAR 외곽으로 판의 평면 안 자세를 약하게 묶는다.
+    board_points: {key: 판 평면 점(N,3)} 를 주면 'LiDAR 판 점은 판 안에 있어야 한다'(단측) 조건을 더한다.
     평면 조건만으로는 판 평면과 나란한 방향의 이동이 판 자세로 흡수돼 약하게 정해지므로 권장.
+    판이 LiDAR 시야에 일부만 보여도 그 부분만큼 조건이 된다.
     """
     poses, _ = init_boards(obs_list, boards, rig, T_init)
     keys = list(poses)
-    priors = {}
-    for k, P in (board_points or {}).items():
-        if k in poses:
-            priors[k], _ = lidar_rect_pose(boards[k], P, poses[k][2])
-            poses[k] = priors[k].copy()
+    priors = {k: outline_points(P) for k, P in (board_points or {}).items() if k in poses}
     rv, tv = se3_to_rvec_tvec(T_init)
     x0 = np.concatenate([rv, tv] + [poses[k] for k in keys])
     res = least_squares(residuals, x0, args=(obs_list, boards, keys, rig, priors),
@@ -241,7 +262,7 @@ def solve(obs_list, boards, rig, T_init, f_scale=2.0, board_points=None):
     rms = float(np.sqrt(e2[vis].mean()))
     # 공분산(가우스-뉴턴 근사, 잔차 분산으로 스케일) → T 의 1σ
     J = res.jac
-    dof = max(2 * int(vis.sum()) + 3 * len(priors) - J.shape[1], 1)
+    dof = max(2 * int(vis.sum()) - J.shape[1] + 3 * len(priors), 1)
     s2 = max(float(e2[vis].sum()) / dof, 0.25)        # 잔차가 지나치게 작을 때 과신 방지
     try:
         cov = np.linalg.inv(J.T @ J) * s2
