@@ -113,6 +113,8 @@ def main():
     ap.add_argument("--init", required=True, help="초기 T_front_lidar (.npy 4x4)")
     ap.add_argument("--out", default=None, help="결과 폴더(기본 <dir>/result)")
     ap.add_argument("--write", action="store_true", help="calib.yaml 에 T_front_lidar 기록")
+    ap.add_argument("--scenes", default=None, help="쉼표로 장면 제한(예: scene_05,scene_06)")
+    ap.add_argument("--min-visible", type=int, default=3, help="꼭짓점이 이만큼 이상 보이는 관측만")
     a = ap.parse_args()
 
     D = pathlib.Path(a.dir)
@@ -121,14 +123,33 @@ def main():
     rig = load_rig(a.calib, a.orientation)
     T_init = np.load(a.init)
     sizes = json.loads((D / "boards.json").read_text())["sizes"]
-    inv = {(o["scene"], o["cam"], o["board"]): o for o in json.loads((D / "inventory.json").read_text())}
-    clicks = json.loads((D / "board_corners.json").read_text())
+    frames = {}
+    if (D / "inventory.json").exists():
+        for o in json.loads((D / "inventory.json").read_text()):
+            frames[o["scene"]] = o["frame"]
+    for fj in D.glob("frames*.json"):
+        frames.update(json.loads(fj.read_text()))
+    clicks = json.loads((D / "board_corners.json").read_text()) if (D / "board_corners.json").exists() else {}
     obs = []
+    # 자유 선택형(pick_board_free.py) 결과: {"scene/cam": [{"board", "uv"}, ...]}
+    if (D / "board_corners_free.json").exists():
+        for k, lst in json.loads((D / "board_corners_free.json").read_text()).items():
+            sc, cam = k.split("/")
+            for j, b in enumerate(lst):
+                name = b["board"]
+                if name == "WHITE":                       # 어느 판인지 모름 → 카메라끼리 묶지 않음
+                    name = f"WHITE_{cam}{j}"
+                obs.append(dict(scene=sc, cam=cam, board=name, uv=b["uv"]))
     for k, v in clicks.items():
         if "uv" in v:
             sc, cam, b = k.split("/")
             obs.append(dict(scene=sc, cam=cam, board=b, uv=v["uv"]))
-    print(f"관측 {len(obs)}개 (건너뜀 {sum('skip' in v for v in clicks.values())})")
+    if a.scenes:
+        keep = set(a.scenes.split(","))
+        obs = [o for o in obs if o["scene"] in keep]
+    obs = [o for o in obs if sum(p is not None for p in o["uv"]) >= a.min_visible]
+    print(f"관측 {len(obs)}개 (꼭짓점 4개 {sum(all(p is not None for p in o['uv']) for o in obs)}, 3개 "
+          f"{sum(sum(p is not None for p in o['uv']) == 3 for o in obs)})")
 
     # ---- LiDAR 판 추출
     clouds, boards, bpts, log = {}, {}, {}, []
@@ -146,13 +167,27 @@ def main():
         pts, n, d = got
         boards[key] = bd.Board(key, n, d, pts.mean(0), size)
         _, ext = bd.lidar_rect_pose(boards[key], pts, 0.0)
-        big = max(ext) > np.hypot(*size) + 0.10
+        big = any(e > t + 0.15 for e, t in zip(sorted(ext), sorted(size)))
         if not big:
             bpts[key] = pts
         log.append(f"  {sc}/{name:9s} 점 {len(pts):5d}  LiDAR 범위 {ext[0]*100:5.1f}x{ext[1]*100:5.1f}cm "
                    f"(실측 {size[0]*100:.1f}x{size[1]*100:.1f})"
                    + ("  ← 판보다 큼(다른 물체와 붙음) → 평면만 사용" if big else ""))
     print("LiDAR 판 추출:\n" + "\n".join(log))
+
+    # ---- 초기값에서 광선이 LiDAR 판 평면과 안 만나는 관측(판 추출 오류)은 제외
+    bad = []
+    for o in obs:
+        try:
+            bd.init_boards([o], {(o["scene"], o["board"]): boards[(o["scene"], o["board"])]}, rig, T_init)
+        except ValueError:
+            bad.append(o)
+    for o in bad:
+        print(f"  [제외] {o['scene']}/{o['cam']}/{o['board']}: 클릭 광선이 LiDAR 판 평면과 안 만남(판 추출 오류)")
+    obs = [o for o in obs if o not in bad]
+    used = {(o["scene"], o["board"]) for o in obs}
+    boards = {k: v for k, v in boards.items() if k in used}
+    bpts = {k: v for k, v in bpts.items() if k in used}
 
     # ---- 풀이
     res = bd.solve(obs, boards, rig, T_init, board_points=bpts)
@@ -200,7 +235,7 @@ def main():
         if (sc, cam) in done:
             continue
         done.add((sc, cam))
-        fr = inv[(sc, cam, o["board"])]["frame"]
+        fr = frames[sc]
         img = cv2.imread(str(D / f"{sc}_ext" / fr / f"cam{ci[cam]}.jpg"))
         P = clouds[sc]
         Pc = transform(rig.T_cam_front[cam] @ T, P)
